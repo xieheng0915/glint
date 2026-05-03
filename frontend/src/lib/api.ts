@@ -51,6 +51,20 @@ export type CurrentUser = UserProfile & {
   email: string;
 };
 
+export type AuthTokens = {
+  access: string;
+  refresh: string;
+};
+
+export type LoginRequest = {
+  email: string;
+  password: string;
+};
+
+export type RegisterRequest = LoginRequest & {
+  username: string;
+};
+
 export type PostStatus = 'draft' | 'published' | 'archived';
 
 export type PostCard = {
@@ -196,17 +210,35 @@ type RefreshTokenResponse = {
   access: string;
 };
 
+const ACCESS_TOKEN_KEY = 'access_token';
+const REFRESH_TOKEN_KEY = 'refresh_token';
+
+export function getStoredAccessToken() {
+  if (typeof window === 'undefined') return null;
+  return localStorage.getItem(ACCESS_TOKEN_KEY);
+}
+
+export function storeAuthTokens(tokens: AuthTokens) {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(ACCESS_TOKEN_KEY, tokens.access);
+  localStorage.setItem(REFRESH_TOKEN_KEY, tokens.refresh);
+}
+
+export function clearAuthTokens() {
+  if (typeof window === 'undefined') return;
+  localStorage.removeItem(ACCESS_TOKEN_KEY);
+  localStorage.removeItem(REFRESH_TOKEN_KEY);
+}
+
 export const api = axios.create({
   baseURL: '',
   withCredentials: true,
 });
 
 api.interceptors.request.use((config) => {
-  if (typeof window !== 'undefined') {
-    const token = localStorage.getItem('access_token');
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
+  const token = getStoredAccessToken();
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
 });
@@ -219,7 +251,7 @@ api.interceptors.response.use(
     if (error.response?.status === 401 && original && !original._retry) {
       original._retry = true;
       const refresh =
-        typeof window !== 'undefined' ? localStorage.getItem('refresh_token') : null;
+        typeof window !== 'undefined' ? localStorage.getItem(REFRESH_TOKEN_KEY) : null;
 
       if (refresh) {
         try {
@@ -227,12 +259,11 @@ api.interceptors.response.use(
             '/api/v1/auth/token/refresh/',
             { refresh },
           );
-          localStorage.setItem('access_token', data.access);
+          localStorage.setItem(ACCESS_TOKEN_KEY, data.access);
           original.headers.Authorization = `Bearer ${data.access}`;
           return api.request(original);
         } catch {
-          localStorage.removeItem('access_token');
-          localStorage.removeItem('refresh_token');
+          clearAuthTokens();
         }
       }
     }
@@ -291,6 +322,23 @@ export async function getPostComments(slug: string) {
   return data;
 }
 
+export async function loginUser(payload: LoginRequest) {
+  const { data } = await api.post<AuthTokens>('/api/v1/auth/token/', payload);
+  storeAuthTokens(data);
+  return data;
+}
+
+export async function registerUser(payload: RegisterRequest) {
+  const { data } = await api.post<AuthTokens>('/api/v1/auth/register/', payload);
+  storeAuthTokens(data);
+  return data;
+}
+
+export async function getCurrentUser() {
+  const { data } = await api.get<CurrentUser>('/api/v1/auth/me/');
+  return data;
+}
+
 export async function togglePostLike(slug: string) {
   const { data } = await api.post<unknown>(`/api/v1/posts/${slug}/like/`);
   return data;
@@ -331,6 +379,11 @@ export async function getMedia(mediaId: UUID) {
 }
 
 export async function uploadMediaFile(file: File) {
+  const token = getStoredAccessToken();
+  if (!token) {
+    throw new Error('Please sign in before uploading media.');
+  }
+
   const mediaType = file.type.startsWith('video/') ? 'video' : 'image';
   const upload = await initiateUpload({
     filename: file.name,
@@ -339,15 +392,24 @@ export async function uploadMediaFile(file: File) {
     media_type: mediaType,
   });
 
-  if (upload.upload_method !== 'PUT') {
-    throw new Error('This upload target is not supported by the current frontend.');
+  let uploadResponse: Response;
+  if (upload.upload_method === 'PUT') {
+    uploadResponse = await fetch(upload.upload_url, {
+      method: upload.upload_method,
+      body: file,
+      headers: file.type ? { 'Content-Type': file.type } : undefined,
+    });
+  } else {
+    const body = new FormData();
+    body.append('file', file);
+    uploadResponse = await fetch(upload.upload_url, {
+      method: upload.upload_method,
+      body,
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
   }
-
-  const uploadResponse = await fetch(upload.upload_url, {
-    method: upload.upload_method,
-    body: file,
-    headers: file.type ? { 'Content-Type': file.type } : undefined,
-  });
 
   if (!uploadResponse.ok) {
     throw new Error('The media upload failed.');

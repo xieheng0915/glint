@@ -7,14 +7,16 @@ import {
   FileText,
   Image,
   Loader2,
+  LogOut,
   Plus,
   Send,
   Sparkles,
   Trash2,
   UploadCloud,
+  UserRound,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   useMutation,
   useQuery,
@@ -22,13 +24,18 @@ import {
 } from '@tanstack/react-query';
 import { ErrorState, LoadingState } from '@/components/ui/StatusState';
 import {
+  clearAuthTokens,
   createPost,
   deleteGeneration,
   generateContent,
   getApiErrorMessage,
   getCategories,
+  getCurrentUser,
   getGenerationHistory,
+  getStoredAccessToken,
   getTags,
+  loginUser,
+  registerUser,
   uploadMediaFile,
   type GenerateContentMode,
   type GenerateContentTone,
@@ -47,6 +54,7 @@ const generationModes: GenerateContentMode[] = [
 ];
 
 const tones: GenerateContentTone[] = ['neutral', 'professional', 'casual', 'playful'];
+type AuthMode = 'sign-in' | 'register';
 
 export function NewPostPage() {
   const router = useRouter();
@@ -65,6 +73,16 @@ export function NewPostPage() {
   const [generationTone, setGenerationTone] =
     useState<GenerateContentTone>('neutral');
   const [generatedText, setGeneratedText] = useState('');
+  const [hasToken, setHasToken] = useState(false);
+  const [authMode, setAuthMode] = useState<AuthMode>('sign-in');
+  const [authEmail, setAuthEmail] = useState('');
+  const [authUsername, setAuthUsername] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authVersion, setAuthVersion] = useState(0);
+
+  useEffect(() => {
+    setHasToken(Boolean(getStoredAccessToken()));
+  }, []);
 
   const categoriesQuery = useQuery({
     queryKey: ['categories'],
@@ -76,9 +94,18 @@ export function NewPostPage() {
     queryFn: getTags,
   });
 
+  const currentUserQuery = useQuery({
+    queryKey: ['current-user', authVersion],
+    queryFn: getCurrentUser,
+    enabled: hasToken,
+    retry: false,
+  });
+  const isSignedIn = Boolean(currentUserQuery.data);
+
   const historyQuery = useQuery({
     queryKey: ['generation-history'],
     queryFn: getGenerationHistory,
+    enabled: isSignedIn,
   });
 
   const selectedTags = useMemo(
@@ -90,7 +117,15 @@ export function NewPostPage() {
     mutationFn: uploadMediaFile,
     onSuccess: (media: MediaAsset) => {
       setCoverMediaId(media.id);
-      setCoverPreview(media.variants?.thumbnail ?? media.original_url ?? null);
+      const nextPreview =
+        media.variants?.thumbnail ??
+        media.variants?.thumbnail_200 ??
+        media.original_url;
+      setCoverPreview((current) =>
+        nextPreview.startsWith('http') || nextPreview.startsWith('/')
+          ? nextPreview
+          : current,
+      );
       setSavedMessage('Cover uploaded.');
     },
   });
@@ -138,6 +173,28 @@ export function NewPostPage() {
     },
   });
 
+  const authMutation = useMutation({
+    mutationFn: () => {
+      const email = authEmail.trim();
+      if (authMode === 'sign-in') {
+        return loginUser({ email, password: authPassword });
+      }
+      return registerUser({
+        email,
+        username: authUsername.trim(),
+        password: authPassword,
+      });
+    },
+    onSuccess: () => {
+      setHasToken(true);
+      setAuthPassword('');
+      setSavedMessage(authMode === 'sign-in' ? 'Signed in.' : 'Account created.');
+      setAuthVersion((version) => version + 1);
+      queryClient.invalidateQueries({ queryKey: ['current-user'] });
+      queryClient.invalidateQueries({ queryKey: ['generation-history'] });
+    },
+  });
+
   function toggleTag(id: number) {
     setTagIds((current) =>
       current.includes(id) ? current.filter((tagId) => tagId !== id) : [...current, id],
@@ -161,7 +218,21 @@ export function NewPostPage() {
   }
 
   function canSubmit() {
-    return title.trim().length > 0 && content.trim().length > 0;
+    return isSignedIn && title.trim().length > 0 && content.trim().length > 0;
+  }
+
+  function submitAuth(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    authMutation.mutate();
+  }
+
+  function signOut() {
+    clearAuthTokens();
+    setHasToken(false);
+    setAuthVersion((version) => version + 1);
+    setSavedMessage('Signed out.');
+    queryClient.removeQueries({ queryKey: ['current-user'] });
+    queryClient.removeQueries({ queryKey: ['generation-history'] });
   }
 
   return (
@@ -249,6 +320,12 @@ export function NewPostPage() {
             </div>
           ) : null}
 
+          {!isSignedIn ? (
+            <div className="mb-6 rounded-[8px] border border-[#ead8c1] bg-[#fffaf4] px-4 py-3 text-sm text-[#82623c]">
+              Sign in before uploading media, generating drafts, or saving posts.
+            </div>
+          ) : null}
+
           <div className="grid grid-cols-[minmax(0,1fr)_320px] gap-8">
             <div className="space-y-6">
               <label className="block">
@@ -320,8 +397,12 @@ export function NewPostPage() {
                     className="absolute inset-0 cursor-pointer opacity-0"
                     onChange={(event) => {
                       const file = event.target.files?.[0];
-                      if (file) uploadMutation.mutate(file);
+                      if (file) {
+                        setCoverPreview(URL.createObjectURL(file));
+                        uploadMutation.mutate(file);
+                      }
                     }}
+                    disabled={!isSignedIn || uploadMutation.isPending}
                     aria-label="Upload cover"
                   />
                 </div>
@@ -422,6 +503,114 @@ export function NewPostPage() {
         <section className="glint-panel rounded-[8px] p-6">
           <div className="mb-5 flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#eee7f8] text-[#7352bb]">
+              <UserRound className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div>
+              <h2 className="text-lg font-semibold text-[#2f2938]">Account</h2>
+              <p className="text-sm text-[#8a8493]">
+                {isSignedIn ? currentUserQuery.data?.email : 'Required for posting.'}
+              </p>
+            </div>
+          </div>
+
+          {isSignedIn ? (
+            <div>
+              <p className="text-sm font-medium text-[#514164]">
+                Signed in as {currentUserQuery.data?.username}
+              </p>
+              <button
+                type="button"
+                onClick={signOut}
+                className="mt-4 inline-flex h-10 w-full items-center justify-center rounded-full border border-[#d7cbe7] bg-white/70 text-sm font-medium text-[#5d4d76] transition hover:border-[#bba8d9]"
+              >
+                <LogOut className="mr-2 h-4 w-4" aria-hidden="true" />
+                Sign out
+              </button>
+            </div>
+          ) : (
+            <form onSubmit={submitAuth} className="space-y-3">
+              <div className="grid grid-cols-2 gap-2 rounded-[8px] bg-white/55 p-1">
+                {(['sign-in', 'register'] as AuthMode[]).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setAuthMode(mode)}
+                    className={cn(
+                      'h-9 rounded-[7px] text-xs font-medium transition',
+                      authMode === mode
+                        ? 'bg-[#7d5cc6] text-white'
+                        : 'text-[#6d647a] hover:bg-white/80',
+                    )}
+                  >
+                    {mode === 'sign-in' ? 'Sign in' : 'Register'}
+                  </button>
+                ))}
+              </div>
+
+              <input
+                type="email"
+                value={authEmail}
+                onChange={(event) => setAuthEmail(event.target.value)}
+                className="h-10 w-full rounded-[8px] border border-[#ddd4e7] bg-white/76 px-3 text-sm outline-none focus:border-[#a88bd1]"
+                placeholder="Email"
+                autoComplete="email"
+                required
+              />
+
+              {authMode === 'register' ? (
+                <input
+                  value={authUsername}
+                  onChange={(event) => setAuthUsername(event.target.value)}
+                  className="h-10 w-full rounded-[8px] border border-[#ddd4e7] bg-white/76 px-3 text-sm outline-none focus:border-[#a88bd1]"
+                  placeholder="Username"
+                  autoComplete="username"
+                  required
+                />
+              ) : null}
+
+              <input
+                type="password"
+                value={authPassword}
+                onChange={(event) => setAuthPassword(event.target.value)}
+                className="h-10 w-full rounded-[8px] border border-[#ddd4e7] bg-white/76 px-3 text-sm outline-none focus:border-[#a88bd1]"
+                placeholder="Password"
+                autoComplete={
+                  authMode === 'sign-in' ? 'current-password' : 'new-password'
+                }
+                required
+              />
+
+              <button
+                type="submit"
+                disabled={authMutation.isPending}
+                className="inline-flex h-10 w-full items-center justify-center rounded-full bg-[#7d5cc6] text-sm font-semibold text-white transition hover:bg-[#6d4db6] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {authMutation.isPending ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : null}
+                {authMode === 'sign-in' ? 'Sign in' : 'Create account'}
+              </button>
+
+              {hasToken && currentUserQuery.isLoading ? (
+                <p className="text-xs text-[#8a8493]">Checking session...</p>
+              ) : null}
+              {authMutation.isError ? (
+                <p className="text-xs leading-5 text-[#a45568]">
+                  {getApiErrorMessage(authMutation.error)}
+                </p>
+              ) : null}
+              {currentUserQuery.isError ? (
+                <p className="text-xs leading-5 text-[#a45568]">
+                  Session expired. Sign in again.
+                </p>
+              ) : null}
+            </form>
+          )}
+        </section>
+
+        <section className="glint-panel rounded-[8px] p-6">
+          <div className="mb-5 flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#eee7f8] text-[#7352bb]">
               <Sparkles className="h-5 w-5" aria-hidden="true" />
             </span>
             <div>
@@ -476,7 +665,11 @@ export function NewPostPage() {
           <button
             type="button"
             onClick={() => generationMutation.mutate()}
-            disabled={!generationPrompt.trim() || generationMutation.isPending}
+            disabled={
+              !isSignedIn ||
+              !generationPrompt.trim() ||
+              generationMutation.isPending
+            }
             className="mt-3 inline-flex h-10 w-full items-center justify-center rounded-full bg-[#7d5cc6] text-sm font-semibold text-white transition hover:bg-[#6d4db6] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {generationMutation.isPending ? (
@@ -519,6 +712,10 @@ export function NewPostPage() {
                 title="History is unavailable"
                 message={getApiErrorMessage(historyQuery.error)}
               />
+            ) : !isSignedIn ? (
+              <p className="rounded-[8px] border border-dashed border-[#d9cdec] bg-white/55 p-4 text-sm leading-6 text-[#8a8493]">
+                Sign in to review generated drafts.
+              </p>
             ) : historyQuery.data?.results.length ? (
               historyQuery.data.results.map((item) => (
                 <div
