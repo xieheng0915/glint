@@ -100,8 +100,10 @@ class CompleteUploadView(APIView):
 
 
 class MediaDetailView(generics.RetrieveAPIView):
-    queryset = Media.objects.all()
     permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return Media.objects.filter(owner=self.request.user)
 
     def get_serializer_class(self):
         # 简单的 inline serializer

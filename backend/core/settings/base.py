@@ -56,6 +56,7 @@ LOCAL_APPS = [
     'apps.users',
     'apps.posts',
     'apps.media',
+    'apps.ai',
     'apps.common',
 ]
 
