@@ -11,7 +11,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
-        ('media', '0001_initial'),
+        ('media_app', '0001_initial'),
     ]
 
     operations = [
@@ -95,7 +95,7 @@ class Migration(migrations.Migration):
                         null=True,
                         on_delete=django.db.models.deletion.SET_NULL,
                         related_name='cover_posts',
-                        to='media.media',
+                        to='media_app.media',
                     ),
                 ),
                 ('tags', models.ManyToManyField(blank=True, related_name='posts', to='posts.tag')),
