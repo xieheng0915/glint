@@ -18,6 +18,7 @@ frontend/.next/
 frontend/out/
 frontend/dist/
 frontend/.turbo/
+*.tsbuildinfo
 
 # IDE
 .vscode/
