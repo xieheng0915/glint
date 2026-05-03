@@ -105,7 +105,7 @@ DATABASES = {
     'default': {
         **env.db('DATABASE_URL'),
         'ENGINE': 'django_prometheus.db.backends.postgresql',
-        'CONN_MAX_AGE': 60,
+        'CONN_MAX_AGE': 0,
         'OPTIONS': {
             'pool': {
                 'min_size': 2,
