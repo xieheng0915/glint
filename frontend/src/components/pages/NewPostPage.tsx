@@ -102,6 +102,13 @@ export function NewPostPage() {
   });
   const isSignedIn = Boolean(currentUserQuery.data);
 
+  useEffect(() => {
+    if (currentUserQuery.isError) {
+      clearAuthTokens();
+      setHasToken(false);
+    }
+  }, [currentUserQuery.isError]);
+
   const historyQuery = useQuery({
     queryKey: ['generation-history'],
     queryFn: getGenerationHistory,
