@@ -11,7 +11,9 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import serializers as drf_serializers
 from django.conf import settings
+from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
+from django.shortcuts import get_object_or_404
 
 from .models import Media
 from .tasks import process_image, process_video
@@ -22,6 +24,23 @@ class InitiateUploadSerializer(drf_serializers.Serializer):
     content_type = drf_serializers.CharField(max_length=100)
     file_size = drf_serializers.IntegerField(min_value=1, max_value=500 * 1024 * 1024)  # 500MB
     media_type = drf_serializers.ChoiceField(choices=['image', 'video'])
+
+
+def build_storage_url(request, value):
+    if not value:
+        return None
+
+    url = value
+    if not url.startswith(('http://', 'https://', '/')):
+        try:
+            url = default_storage.url(value)
+        except Exception:
+            url = value
+
+    if request is not None and url.startswith('/'):
+        return request.build_absolute_uri(url)
+
+    return url
 
 
 class InitiateUploadView(APIView):
@@ -99,6 +118,43 @@ class CompleteUploadView(APIView):
                         status=status.HTTP_202_ACCEPTED)
 
 
+class LocalUploadView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk):
+        media = get_object_or_404(
+            Media,
+            id=pk,
+            owner=request.user,
+            status='uploading',
+        )
+        uploaded_file = request.FILES.get('file')
+
+        if uploaded_file is None:
+            if not request.body:
+                return Response(
+                    {'detail': 'No file was provided.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            filename = media.original_url.rsplit('/', 1)[-1]
+            uploaded_file = ContentFile(request.body, name=filename)
+
+        if default_storage.exists(media.original_url):
+            default_storage.delete(media.original_url)
+
+        saved_path = default_storage.save(media.original_url, uploaded_file)
+        media.original_url = saved_path
+        media.file_size = getattr(uploaded_file, 'size', media.file_size)
+        media.mime_type = (
+            getattr(uploaded_file, 'content_type', None)
+            or request.content_type
+            or media.mime_type
+        )
+        media.save(update_fields=['original_url', 'file_size', 'mime_type'])
+
+        return Response({'status': 'uploaded', 'media_id': str(media.id)})
+
+
 class MediaDetailView(generics.RetrieveAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
@@ -108,9 +164,15 @@ class MediaDetailView(generics.RetrieveAPIView):
     def get_serializer_class(self):
         # 简单的 inline serializer
         class MediaSerializer(drf_serializers.ModelSerializer):
+            original_url = drf_serializers.SerializerMethodField()
+
             class Meta:
                 model = Media
                 fields = ['id', 'media_type', 'status', 'original_url',
                          'variants', 'width', 'height', 'duration',
                          'created_at']
+
+            def get_original_url(self, obj):
+                return build_storage_url(self.context.get('request'), obj.original_url)
+
         return MediaSerializer
