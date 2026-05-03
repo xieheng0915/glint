@@ -1,0 +1,114 @@
+"""Media views - 预签名直传上传流程
+
+工作流:
+1. POST /upload/init/   -> 后端生成预签名 URL,返回给前端
+2. 前端 PUT 文件直接上传到 S3/R2 (不经过 Django,不消耗后端带宽)
+3. POST /upload/complete/ -> 通知后端上传完成,触发 Celery 任务做后处理
+"""
+import uuid
+from rest_framework import generics, permissions, status
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import serializers as drf_serializers
+from django.conf import settings
+from django.core.files.storage import default_storage
+
+from .models import Media
+from .tasks import process_image, process_video
+
+
+class InitiateUploadSerializer(drf_serializers.Serializer):
+    filename = drf_serializers.CharField(max_length=255)
+    content_type = drf_serializers.CharField(max_length=100)
+    file_size = drf_serializers.IntegerField(min_value=1, max_value=500 * 1024 * 1024)  # 500MB
+    media_type = drf_serializers.ChoiceField(choices=['image', 'video'])
+
+
+class InitiateUploadView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        serializer = InitiateUploadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        # 创建 Media 记录
+        media = Media.objects.create(
+            owner=request.user,
+            media_type=data['media_type'],
+            mime_type=data['content_type'],
+            file_size=data['file_size'],
+            status='uploading',
+        )
+
+        file_key = f'uploads/{request.user.id}/{media.id}/{data["filename"]}'
+
+        # 生成预签名 URL
+        # 开发环境用本地存储,直接返回相对路径让前端 POST 到 Django
+        # 生产环境用 R2,生成真正的预签名 URL
+        if hasattr(default_storage, 'bucket'):
+            # S3-compatible storage (R2)
+            url = default_storage.bucket.meta.client.generate_presigned_url(
+                'put_object',
+                Params={
+                    'Bucket': default_storage.bucket_name,
+                    'Key': file_key,
+                    'ContentType': data['content_type'],
+                },
+                ExpiresIn=3600,
+            )
+            upload_method = 'PUT'
+        else:
+            # 本地存储 - 用 Django 自己接收
+            url = f'/api/v1/media/upload/local/{media.id}/'
+            upload_method = 'POST'
+
+        media.original_url = file_key
+        media.save(update_fields=['original_url'])
+
+        return Response({
+            'media_id': str(media.id),
+            'upload_url': url,
+            'upload_method': upload_method,
+            'file_key': file_key,
+        })
+
+
+class CompleteUploadSerializer(drf_serializers.Serializer):
+    media_id = drf_serializers.UUIDField()
+
+
+class CompleteUploadView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        serializer = CompleteUploadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        media = Media.objects.get(id=serializer.validated_data['media_id'], owner=request.user)
+
+        # 触发异步处理
+        if media.media_type == 'image':
+            process_image.delay(str(media.id))
+        elif media.media_type == 'video':
+            process_video.delay(str(media.id))
+
+        media.status = 'processing'
+        media.save(update_fields=['status'])
+
+        return Response({'status': 'processing', 'media_id': str(media.id)},
+                        status=status.HTTP_202_ACCEPTED)
+
+
+class MediaDetailView(generics.RetrieveAPIView):
+    queryset = Media.objects.all()
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_serializer_class(self):
+        # 简单的 inline serializer
+        class MediaSerializer(drf_serializers.ModelSerializer):
+            class Meta:
+                model = Media
+                fields = ['id', 'media_type', 'status', 'original_url',
+                         'variants', 'width', 'height', 'duration',
+                         'created_at']
+        return MediaSerializer
