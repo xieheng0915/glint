@@ -5,20 +5,32 @@ from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from apps.posts.models import Post
 from apps.posts.serializers import PostListSerializer
 from apps.posts.views import PostCursorPagination
 
 from .models import Follow
+from .permissions import IsPublicUser
 from .serializers import (
     CurrentUserSerializer,
     ProfileUpdateSerializer,
+    PublicTokenObtainPairSerializer,
+    PublicTokenRefreshSerializer,
     RegisterSerializer,
     UserProfileSerializer,
 )
 
 User = get_user_model()
+
+
+class PublicTokenObtainPairView(TokenObtainPairView):
+    serializer_class = PublicTokenObtainPairSerializer
+
+
+class PublicTokenRefreshView(TokenRefreshView):
+    serializer_class = PublicTokenRefreshSerializer
 
 
 class RegisterView(APIView):
@@ -41,14 +53,14 @@ class RegisterView(APIView):
 
 class CurrentUserView(generics.RetrieveAPIView):
     serializer_class = CurrentUserSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsPublicUser]
 
     def get_object(self):
         return self.request.user
 
 
 class ProfileView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsPublicUser]
 
     def patch(self, request):
         serializer = ProfileUpdateSerializer(
@@ -89,7 +101,7 @@ class UserPostsView(generics.ListAPIView):
 
 
 class FollowToggleView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsPublicUser]
 
     def post(self, request, username):
         target = get_object_or_404(User, username=username)
