@@ -74,7 +74,7 @@ export function NewPostPage() {
     useState<GenerateContentTone>('neutral');
   const [generatedText, setGeneratedText] = useState('');
   const [hasToken, setHasToken] = useState(false);
-  const [authMode, setAuthMode] = useState<AuthMode>('sign-in');
+  const [authMode, setAuthMode] = useState<AuthMode>('register');
   const [authEmail, setAuthEmail] = useState('');
   const [authUsername, setAuthUsername] = useState('');
   const [authPassword, setAuthPassword] = useState('');
@@ -530,7 +530,7 @@ export function NewPostPage() {
           ) : (
             <form onSubmit={submitAuth} className="space-y-3">
               <div className="grid grid-cols-2 gap-2 rounded-[8px] bg-white/55 p-1">
-                {(['sign-in', 'register'] as AuthMode[]).map((mode) => (
+                {(['register', 'sign-in'] as AuthMode[]).map((mode) => (
                   <button
                     key={mode}
                     type="button"
