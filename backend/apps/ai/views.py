@@ -1,8 +1,10 @@
 """API views for generated content."""
-from rest_framework import generics, permissions, status
+from rest_framework import generics, status
 from rest_framework.pagination import CursorPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from apps.users.permissions import IsPublicUser
 
 from .models import GeneratedContent
 from .serializers import (
@@ -20,7 +22,7 @@ class GeneratedContentCursorPagination(CursorPagination):
 
 
 class GenerateContentView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsPublicUser]
 
     def post(self, request):
         serializer = GenerateContentSerializer(data=request.data)
@@ -52,7 +54,7 @@ class GenerateContentView(APIView):
 
 class GeneratedContentListView(generics.ListAPIView):
     serializer_class = GeneratedContentSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsPublicUser]
     pagination_class = GeneratedContentCursorPagination
 
     def get_queryset(self):
@@ -61,7 +63,7 @@ class GeneratedContentListView(generics.ListAPIView):
 
 class GeneratedContentDetailView(generics.DestroyAPIView):
     serializer_class = GeneratedContentSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsPublicUser]
     lookup_field = 'id'
     lookup_url_kwarg = 'id'
 

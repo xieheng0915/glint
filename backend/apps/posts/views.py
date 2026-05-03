@@ -7,6 +7,12 @@ from rest_framework.decorators import action
 from rest_framework.pagination import CursorPagination
 from rest_framework.response import Response
 
+from apps.users.permissions import (
+    IsPublicUser,
+    PublicUserOrReadOnly,
+    is_public_user,
+)
+
 from .models import Category, Comment, Like, Post, Tag
 from .serializers import (
     CategorySerializer,
@@ -37,7 +43,7 @@ class IsAuthorOrReadOnly(permissions.BasePermission):
     def has_permission(self, request, view):
         if request.method in permissions.SAFE_METHODS:
             return True
-        return request.user and request.user.is_authenticated
+        return is_public_user(request.user)
 
     def has_object_permission(self, request, view, obj):
         if request.method in permissions.SAFE_METHODS:
@@ -71,7 +77,7 @@ class PostViewSet(viewsets.ModelViewSet):
         if self.action in {'list', 'retrieve'}:
             return [permissions.AllowAny()]
         if self.action in {'create', 'like'}:
-            return [permissions.IsAuthenticated()]
+            return [IsPublicUser()]
         return [IsAuthorOrReadOnly()]
 
     def get_serializer_class(self):
@@ -92,7 +98,7 @@ class PostViewSet(viewsets.ModelViewSet):
             return queryset.filter(status='published')
 
         user = self.request.user
-        if user.is_authenticated:
+        if is_public_user(user):
             return queryset.filter(Q(status='published') | Q(author=user))
         return queryset.filter(status='published')
 
@@ -160,7 +166,7 @@ class PostViewSet(viewsets.ModelViewSet):
         serializer = serializer_class(instance, context={'request': request})
         return Response(serializer.data)
 
-    @action(detail=True, methods=['post'], permission_classes=[permissions.IsAuthenticated])
+    @action(detail=True, methods=['post'], permission_classes=[IsPublicUser])
     def publish(self, request, slug=None):
         post = self.get_object()
         post.status = 'published'
@@ -169,14 +175,14 @@ class PostViewSet(viewsets.ModelViewSet):
         post.save(update_fields=['status', 'published_at', 'updated_at'])
         return Response(PostDetailSerializer(post, context={'request': request}).data)
 
-    @action(detail=True, methods=['post'], permission_classes=[permissions.IsAuthenticated])
+    @action(detail=True, methods=['post'], permission_classes=[IsPublicUser])
     def archive(self, request, slug=None):
         post = self.get_object()
         post.status = 'archived'
         post.save(update_fields=['status', 'updated_at'])
         return Response(PostDetailSerializer(post, context={'request': request}).data)
 
-    @action(detail=True, methods=['post'], permission_classes=[permissions.IsAuthenticated])
+    @action(detail=True, methods=['post'], permission_classes=[IsPublicUser])
     def like(self, request, slug=None):
         """Toggle like for a published post."""
         post = self.get_object()
@@ -203,7 +209,7 @@ class PostViewSet(viewsets.ModelViewSet):
 
 class MyDraftsView(generics.ListAPIView):
     serializer_class = DraftPostSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsPublicUser]
     pagination_class = DraftCursorPagination
 
     def get_queryset(self):
@@ -221,7 +227,7 @@ class CommentCursorPagination(CursorPagination):
 
 
 class CommentListCreateView(generics.ListCreateAPIView):
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    permission_classes = [PublicUserOrReadOnly]
     pagination_class = CommentCursorPagination
 
     def get_post(self):

@@ -1,7 +1,15 @@
 """Serializers for users, auth, and public profiles."""
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
+from rest_framework.exceptions import AuthenticationFailed
 from rest_framework import serializers
+from rest_framework_simplejwt.serializers import (
+    TokenObtainPairSerializer,
+    TokenRefreshSerializer,
+)
+from rest_framework_simplejwt.settings import api_settings
+
+from .permissions import PUBLIC_ACCOUNT_REQUIRED, is_public_user
 
 User = get_user_model()
 
@@ -74,6 +82,27 @@ class UserProfileSerializer(serializers.ModelSerializer):
 class CurrentUserSerializer(UserProfileSerializer):
     class Meta(UserProfileSerializer.Meta):
         fields = UserProfileSerializer.Meta.fields + ['email']
+
+
+class PublicTokenObtainPairSerializer(TokenObtainPairSerializer):
+    def validate(self, attrs):
+        data = super().validate(attrs)
+        if not is_public_user(self.user):
+            raise AuthenticationFailed(PUBLIC_ACCOUNT_REQUIRED)
+        return data
+
+
+class PublicTokenRefreshSerializer(TokenRefreshSerializer):
+    def validate(self, attrs):
+        refresh = self.token_class(attrs['refresh'])
+        user_id = refresh.get(api_settings.USER_ID_CLAIM)
+        user_field = api_settings.USER_ID_FIELD
+        user = User.objects.filter(**{user_field: user_id}).first()
+
+        if not is_public_user(user):
+            raise AuthenticationFailed(PUBLIC_ACCOUNT_REQUIRED)
+
+        return super().validate(attrs)
 
 
 class ProfileUpdateSerializer(serializers.ModelSerializer):

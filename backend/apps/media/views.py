@@ -5,15 +5,15 @@
 2. 前端 PUT 文件直接上传到 S3/R2 (不经过 Django,不消耗后端带宽)
 3. POST /upload/complete/ -> 通知后端上传完成,触发 Celery 任务做后处理
 """
-import uuid
-from rest_framework import generics, permissions, status
+from rest_framework import generics, status
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import serializers as drf_serializers
-from django.conf import settings
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.shortcuts import get_object_or_404
+
+from apps.users.permissions import IsPublicUser
 
 from .models import Media
 from .tasks import process_image, process_video
@@ -44,7 +44,7 @@ def build_storage_url(request, value):
 
 
 class InitiateUploadView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsPublicUser]
 
     def post(self, request):
         serializer = InitiateUploadSerializer(data=request.data)
@@ -98,7 +98,7 @@ class CompleteUploadSerializer(drf_serializers.Serializer):
 
 
 class CompleteUploadView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsPublicUser]
 
     def post(self, request):
         serializer = CompleteUploadSerializer(data=request.data)
@@ -119,7 +119,7 @@ class CompleteUploadView(APIView):
 
 
 class LocalUploadView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsPublicUser]
 
     def post(self, request, pk):
         media = get_object_or_404(
@@ -156,7 +156,7 @@ class LocalUploadView(APIView):
 
 
 class MediaDetailView(generics.RetrieveAPIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsPublicUser]
 
     def get_queryset(self):
         return Media.objects.filter(owner=self.request.user)
