@@ -46,7 +46,7 @@ class Post(models.Model):
     # 封面图 - 瀑布流卡片用
     cover_image = models.ImageField(upload_to='covers/', blank=True, null=True)
     cover_media = models.ForeignKey(
-        'media.Media',
+        'media_app.Media',
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
