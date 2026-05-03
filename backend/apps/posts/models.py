@@ -45,6 +45,13 @@ class Post(models.Model):
 
     # 封面图 - 瀑布流卡片用
     cover_image = models.ImageField(upload_to='covers/', blank=True, null=True)
+    cover_media = models.ForeignKey(
+        'media.Media',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='cover_posts',
+    )
     cover_aspect_ratio = models.FloatField(default=1.0)  # 瀑布流必需
 
     category = models.ForeignKey(
@@ -59,6 +66,7 @@ class Post(models.Model):
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    autosaved_at = models.DateTimeField(null=True, blank=True)
     published_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
@@ -71,8 +79,19 @@ class Post(models.Model):
 
     def save(self, *args, **kwargs):
         if not self.slug:
-            self.slug = slugify(self.title)[:200] or str(self.id)[:8]
+            self.slug = self._build_unique_slug()
         super().save(*args, **kwargs)
+
+    def _build_unique_slug(self):
+        base_slug = slugify(self.title)[:180] or str(self.id)[:8]
+        slug = base_slug
+        suffix = 2
+
+        while Post.objects.exclude(pk=self.pk).filter(slug=slug).exists():
+            slug = f'{base_slug}-{suffix}'
+            suffix += 1
+
+        return slug
 
     def __str__(self):
         return self.title

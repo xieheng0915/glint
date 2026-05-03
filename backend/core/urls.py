@@ -8,15 +8,33 @@ from drf_spectacular.views import (
     SpectacularSwaggerView,
     SpectacularRedocView,
 )
+from apps.posts import views as post_views
+from apps.users import views as user_views
 
 urlpatterns = [
     path('admin/', admin.site.urls),
 
     # API
     path('api/v1/', include([
+        path('auth/', include('apps.users.auth_urls')),
         path('users/', include('apps.users.urls')),
+        path('me/profile/', user_views.ProfileView.as_view(), name='me-profile'),
+        path('me/drafts/', post_views.MyDraftsView.as_view(), name='me-drafts'),
         path('posts/', include('apps.posts.urls')),
+        path('categories/', post_views.CategoryListView.as_view(), name='category-list'),
+        path(
+            'categories/<slug:slug>/posts/',
+            post_views.CategoryPostsView.as_view(),
+            name='category-posts',
+        ),
+        path('tags/', post_views.TagListView.as_view(), name='tag-list'),
+        path(
+            'tags/<slug:slug>/posts/',
+            post_views.TagPostsView.as_view(),
+            name='tag-posts',
+        ),
         path('media/', include('apps.media.urls')),
+        path('ai/', include('apps.ai.urls')),
     ])),
 
     # OpenAPI documentation

@@ -17,28 +17,40 @@ class CommentInline(TabularInline):
 @admin.register(Post)
 class PostAdmin(ModelAdmin):
     """文章管理 - 几乎不写代码就有完整的后台"""
-    list_display = ['title', 'author', 'category', 'status', 'view_count', 'like_count', 'published_at']
+    list_display = [
+        'title',
+        'author',
+        'category',
+        'status',
+        'view_count',
+        'like_count',
+        'published_at',
+        'updated_at',
+    ]
     list_filter = ['status', 'category', 'tags', ('published_at', RangeDateFilter)]
     search_fields = ['title', 'content', 'author__email', 'author__username']
-    autocomplete_fields = ['author', 'category', 'tags']
+    autocomplete_fields = ['author', 'category', 'tags', 'cover_media']
     prepopulated_fields = {'slug': ('title',)}
     date_hierarchy = 'created_at'
     list_per_page = 30
 
     fieldsets = (
         ('基本', {'fields': ('title', 'slug', 'author', 'status')}),
-        ('内容', {'fields': ('excerpt', 'content', 'cover_image')}),
+        (
+            '内容',
+            {'fields': ('excerpt', 'content', 'cover_image', 'cover_media', 'cover_aspect_ratio')},
+        ),
         ('分类', {'fields': ('category', 'tags')}),
         ('统计', {
             'fields': ('view_count', 'like_count'),
             'classes': ('collapse',),
         }),
         ('时间', {
-            'fields': ('published_at', 'created_at', 'updated_at'),
+            'fields': ('published_at', 'autosaved_at', 'created_at', 'updated_at'),
             'classes': ('collapse',),
         }),
     )
-    readonly_fields = ['created_at', 'updated_at', 'view_count', 'like_count']
+    readonly_fields = ['created_at', 'updated_at', 'autosaved_at', 'view_count', 'like_count']
     inlines = [CommentInline]
 
     actions = ['publish_posts', 'archive_posts']

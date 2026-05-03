@@ -1,16 +1,21 @@
-"""Post views - 瀑布流游标分页"""
-from rest_framework import viewsets, permissions, status
-from rest_framework.decorators import action
-from rest_framework.response import Response
-from rest_framework.pagination import CursorPagination
-from django.db.models import F
+"""Post, taxonomy, and comment API views."""
+from django.db.models import F, Q
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from rest_framework import generics, permissions, status, viewsets
+from rest_framework.decorators import action
+from rest_framework.pagination import CursorPagination
+from rest_framework.response import Response
 
-from .models import Post, Category, Tag, Like
+from .models import Category, Comment, Like, Post, Tag
 from .serializers import (
-    PostListSerializer,
-    PostDetailSerializer,
     CategorySerializer,
+    CommentCreateSerializer,
+    CommentSerializer,
+    DraftPostSerializer,
+    PostDetailSerializer,
+    PostListSerializer,
+    PostWriteSerializer,
     TagSerializer,
 )
 
@@ -22,61 +27,273 @@ class PostCursorPagination(CursorPagination):
     cursor_query_param = 'cursor'
 
 
+class DraftCursorPagination(CursorPagination):
+    page_size = 20
+    ordering = '-updated_at'
+    cursor_query_param = 'cursor'
+
+
 class IsAuthorOrReadOnly(permissions.BasePermission):
+    def has_permission(self, request, view):
+        if request.method in permissions.SAFE_METHODS:
+            return True
+        return request.user and request.user.is_authenticated
+
     def has_object_permission(self, request, view, obj):
         if request.method in permissions.SAFE_METHODS:
             return True
         return obj.author == request.user
 
 
+def set_cover_aspect_ratio(post):
+    media = post.cover_media
+    if media and media.width and media.height:
+        post.cover_aspect_ratio = round(media.width / media.height, 4)
+    elif media is None:
+        post.cover_aspect_ratio = 1.0
+
+
+def serialize_post_for_status(post, request, status_code=status.HTTP_200_OK):
+    serializer_class = DraftPostSerializer if post.status == 'draft' else PostDetailSerializer
+    return Response(
+        serializer_class(post, context={'request': request}).data,
+        status=status_code,
+    )
+
+
 class PostViewSet(viewsets.ModelViewSet):
-    queryset = Post.objects.filter(status='published').select_related(
-        'author', 'category'
-    ).prefetch_related('tags')
     pagination_class = PostCursorPagination
     permission_classes = [IsAuthorOrReadOnly]
     lookup_field = 'slug'
+    http_method_names = ['get', 'post', 'patch', 'delete', 'head', 'options']
+
+    def get_permissions(self):
+        if self.action in {'list', 'retrieve'}:
+            return [permissions.AllowAny()]
+        if self.action in {'create', 'like'}:
+            return [permissions.IsAuthenticated()]
+        return [IsAuthorOrReadOnly()]
 
     def get_serializer_class(self):
         if self.action == 'list':
             return PostListSerializer
+        if self.action in {'create', 'partial_update'}:
+            return PostWriteSerializer
         return PostDetailSerializer
 
-    def perform_create(self, serializer):
-        serializer.save(
-            author=self.request.user,
-            published_at=timezone.now() if serializer.validated_data.get('status') == 'published' else None,
+    def get_queryset(self):
+        queryset = Post.objects.select_related(
+            'author',
+            'category',
+            'cover_media',
+        ).prefetch_related('tags')
+
+        if self.action == 'list':
+            return queryset.filter(status='published')
+
+        user = self.request.user
+        if user.is_authenticated:
+            return queryset.filter(Q(status='published') | Q(author=user))
+        return queryset.filter(status='published')
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        post = serializer.save(author=request.user)
+        if post.status == 'published':
+            post.published_at = timezone.now()
+        else:
+            post.autosaved_at = timezone.now()
+        set_cover_aspect_ratio(post)
+        post.save(
+            update_fields=[
+                'published_at',
+                'autosaved_at',
+                'cover_aspect_ratio',
+                'updated_at',
+            ]
         )
 
-    def retrieve(self, request, *args, **kwargs):
-        # 浏览量自增 (用 F() 避免竞态)
+        headers = self.get_success_headers(serializer.data)
+        response = serialize_post_for_status(post, request, status.HTTP_201_CREATED)
+        response.headers.update(headers)
+        return response
+
+    def partial_update(self, request, *args, **kwargs):
         instance = self.get_object()
-        Post.objects.filter(pk=instance.pk).update(view_count=F('view_count') + 1)
-        instance.refresh_from_db(fields=['view_count'])
-        serializer = self.get_serializer(instance)
+        serializer = self.get_serializer(instance, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        post = serializer.save()
+
+        update_fields = ['updated_at']
+        if post.status == 'published' and post.published_at is None:
+            post.published_at = timezone.now()
+            update_fields.append('published_at')
+        if post.status == 'draft':
+            post.autosaved_at = timezone.now()
+            update_fields.append('autosaved_at')
+
+        previous_ratio = post.cover_aspect_ratio
+        set_cover_aspect_ratio(post)
+        if post.cover_aspect_ratio != previous_ratio:
+            update_fields.append('cover_aspect_ratio')
+
+        post.save(update_fields=update_fields)
+        return serialize_post_for_status(post, request)
+
+    def destroy(self, request, *args, **kwargs):
+        post = self.get_object()
+        post.status = 'archived'
+        post.save(update_fields=['status', 'updated_at'])
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    def retrieve(self, request, *args, **kwargs):
+        instance = self.get_object()
+        if instance.status == 'published':
+            Post.objects.filter(pk=instance.pk).update(view_count=F('view_count') + 1)
+            instance.refresh_from_db(fields=['view_count'])
+
+        serializer_class = (
+            DraftPostSerializer if instance.status == 'draft' else PostDetailSerializer
+        )
+        serializer = serializer_class(instance, context={'request': request})
         return Response(serializer.data)
 
     @action(detail=True, methods=['post'], permission_classes=[permissions.IsAuthenticated])
-    def like(self, request, slug=None):
-        """点赞 / 取消点赞"""
+    def publish(self, request, slug=None):
         post = self.get_object()
+        post.status = 'published'
+        if post.published_at is None:
+            post.published_at = timezone.now()
+        post.save(update_fields=['status', 'published_at', 'updated_at'])
+        return Response(PostDetailSerializer(post, context={'request': request}).data)
+
+    @action(detail=True, methods=['post'], permission_classes=[permissions.IsAuthenticated])
+    def archive(self, request, slug=None):
+        post = self.get_object()
+        post.status = 'archived'
+        post.save(update_fields=['status', 'updated_at'])
+        return Response(PostDetailSerializer(post, context={'request': request}).data)
+
+    @action(detail=True, methods=['post'], permission_classes=[permissions.IsAuthenticated])
+    def like(self, request, slug=None):
+        """Toggle like for a published post."""
+        post = self.get_object()
+        if post.status != 'published':
+            return Response(
+                {'detail': 'Only published posts can be liked.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         like, created = Like.objects.get_or_create(user=request.user, post=post)
-        if not created:
+        if created:
+            liked = True
+            Post.objects.filter(pk=post.pk).update(like_count=F('like_count') + 1)
+        else:
+            liked = False
             like.delete()
-            Post.objects.filter(pk=post.pk).update(like_count=F('like_count') - 1)
-            return Response({'liked': False})
+            Post.objects.filter(pk=post.pk, like_count__gt=0).update(
+                like_count=F('like_count') - 1
+            )
 
-        Post.objects.filter(pk=post.pk).update(like_count=F('like_count') + 1)
-        return Response({'liked': True}, status=status.HTTP_201_CREATED)
+        post.refresh_from_db(fields=['like_count'])
+        return Response({'liked': liked, 'like_count': post.like_count})
 
 
-class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
+class MyDraftsView(generics.ListAPIView):
+    serializer_class = DraftPostSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    pagination_class = DraftCursorPagination
+
+    def get_queryset(self):
+        return (
+            Post.objects.filter(author=self.request.user, status='draft')
+            .select_related('author', 'category', 'cover_media')
+            .prefetch_related('tags')
+        )
+
+
+class CommentCursorPagination(CursorPagination):
+    page_size = 20
+    ordering = '-created_at'
+    cursor_query_param = 'cursor'
+
+
+class CommentListCreateView(generics.ListCreateAPIView):
+    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    pagination_class = CommentCursorPagination
+
+    def get_post(self):
+        return get_object_or_404(Post, slug=self.kwargs['slug'], status='published')
+
+    def get_queryset(self):
+        post = self.get_post()
+        return (
+            Comment.objects.filter(post=post, parent__isnull=True)
+            .select_related('author')
+            .prefetch_related('replies__author')
+        )
+
+    def get_serializer_class(self):
+        if self.request.method == 'POST':
+            return CommentCreateSerializer
+        return CommentSerializer
+
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        context['post'] = self.get_post()
+        return context
+
+    def create(self, request, *args, **kwargs):
+        post = self.get_post()
+        serializer = self.get_serializer(
+            data=request.data,
+            context={'request': request, 'post': post},
+        )
+        serializer.is_valid(raise_exception=True)
+        comment = serializer.save(post=post, author=request.user)
+        return Response(
+            CommentSerializer(comment, context={'request': request}).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class CategoryListView(generics.ListAPIView):
     queryset = Category.objects.all()
     serializer_class = CategorySerializer
     pagination_class = None
 
 
-class TagViewSet(viewsets.ReadOnlyModelViewSet):
+class TagListView(generics.ListAPIView):
     queryset = Tag.objects.all()
     serializer_class = TagSerializer
     pagination_class = None
+
+
+class CategoryPostsView(generics.ListAPIView):
+    serializer_class = PostListSerializer
+    permission_classes = [permissions.AllowAny]
+    pagination_class = PostCursorPagination
+
+    def get_queryset(self):
+        category = get_object_or_404(Category, slug=self.kwargs['slug'])
+        return (
+            Post.objects.filter(category=category, status='published')
+            .select_related('author', 'category', 'cover_media')
+            .prefetch_related('tags')
+        )
+
+
+class TagPostsView(generics.ListAPIView):
+    serializer_class = PostListSerializer
+    permission_classes = [permissions.AllowAny]
+    pagination_class = PostCursorPagination
+
+    def get_queryset(self):
+        tag = get_object_or_404(Tag, slug=self.kwargs['slug'])
+        return (
+            Post.objects.filter(tags=tag, status='published')
+            .select_related('author', 'category', 'cover_media')
+            .prefetch_related('tags')
+        )
