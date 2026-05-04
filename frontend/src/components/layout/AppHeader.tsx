@@ -9,7 +9,12 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { Avatar } from '@/components/ui/Avatar';
-import { brandFont, useLanguage, type Language } from '@/lib/language';
+import {
+  brandFont,
+  englishBrandFont,
+  useLanguage,
+  type Language,
+} from '@/lib/language';
 import { cn } from '@/lib/utils';
 
 const navItems = {
@@ -56,11 +61,12 @@ export function AppHeader() {
           </span>
           <span
             className={cn(
-              'whitespace-nowrap text-[30px] font-semibold tracking-normal',
+              'whitespace-nowrap font-semibold tracking-normal',
+              language === 'en' ? 'text-[36px]' : 'text-[30px]',
               isNight ? 'text-white' : 'text-[#514164]',
             )}
             style={{
-              fontFamily: brandFont,
+              fontFamily: language === 'en' ? englishBrandFont : brandFont,
               textShadow: '0 6px 18px rgba(125, 92, 198, 0.18)',
             }}
           >

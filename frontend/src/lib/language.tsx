@@ -21,6 +21,9 @@ export type TemplateOption = {
 
 export const brandFont =
   '"Ma Shan Zheng", "STKaiti", "KaiTi", "Kaiti SC", "Songti SC", serif';
+export const englishBrandFont = '"Dancing Script", "Great Vibes", cursive';
+export const englishUiFont =
+  '"Pacifico", "Dancing Script", "Segoe UI", cursive';
 
 export const templateOptions: TemplateOption[] = [
   {
