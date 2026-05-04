@@ -481,7 +481,7 @@ export function NewPostPage() {
                         className="mb-3 h-9 w-9 text-[#7d5cc6]"
                         aria-hidden="true"
                       />
-                      Upload an image or video cover
+                      Upload an image cover
                     </div>
                   )}
                   <input
