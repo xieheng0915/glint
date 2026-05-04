@@ -1617,12 +1617,15 @@ export function NewPostPage() {
     return (
       <main
         className={cn(
-          'mx-auto grid min-w-[1024px] max-w-[1740px] grid-cols-[220px_minmax(0,1fr)_340px] gap-7 px-8 py-10',
+          'mx-auto grid min-w-[1024px] max-w-[1740px] grid-cols-[280px_minmax(0,1fr)] gap-7 px-8 py-10',
           isNight ? 'text-white' : '',
         )}
         style={pageStyle}
       >
-        {renderWorkspaceMenu()}
+        <aside className="sticky top-28 flex min-h-[calc(100vh-8rem)] flex-col gap-5 self-start">
+          {renderWorkspaceMenu()}
+          <div className="mt-auto">{renderAccountPanel()}</div>
+        </aside>
 
         <section
           className={cn(
@@ -1678,8 +1681,6 @@ export function NewPostPage() {
             )}
           </div>
         </section>
-
-        <aside className="space-y-5">{renderAccountPanel()}</aside>
       </main>
     );
   }

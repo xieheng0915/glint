@@ -61,13 +61,15 @@ export function AppHeader() {
           </span>
           <span
             className={cn(
-              'whitespace-nowrap font-semibold tracking-normal',
-              language === 'en' ? 'text-[36px]' : 'text-[30px]',
+              'inline-block whitespace-nowrap tracking-normal',
+              language === 'en' ? 'text-[36px] font-semibold' : 'text-[34px] font-normal',
               isNight ? 'text-white' : 'text-[#514164]',
             )}
             style={{
               fontFamily: language === 'en' ? englishBrandFont : chineseBrandFont,
               textShadow: '0 6px 18px rgba(125, 92, 198, 0.18)',
+              transform: language === 'zh' ? 'skew(-7deg)' : undefined,
+              transformOrigin: 'center',
             }}
           >
             {copy.brand}
