@@ -123,6 +123,11 @@ type UploadedMedia = {
   error?: string;
 };
 
+function composeModeFromSearch(search: string): ComposeMode {
+  const mode = new URLSearchParams(search).get('mode');
+  return mode === 'media' || mode === 'text' ? mode : 'choose';
+}
+
 export function NewPostPage() {
   const queryClient = useQueryClient();
   const { language, template, theme } = useLanguage();
@@ -164,6 +169,17 @@ export function NewPostPage() {
 
   useEffect(() => {
     setHasToken(Boolean(getStoredAccessToken()));
+  }, []);
+
+  useEffect(() => {
+    const syncComposeMode = () => {
+      setComposeMode(composeModeFromSearch(window.location.search));
+    };
+
+    syncComposeMode();
+    window.addEventListener('popstate', syncComposeMode);
+
+    return () => window.removeEventListener('popstate', syncComposeMode);
   }, []);
 
   const categoriesQuery = useQuery({
@@ -247,7 +263,7 @@ export function NewPostPage() {
     onSuccess: (_post, status) => {
       setSavedMessage(status === 'published' ? text.published : text.draftSaved);
       queryClient.invalidateQueries({ queryKey: ['posts'] });
-      setComposeMode('choose');
+      returnToPlatform();
     },
   });
 
@@ -299,6 +315,17 @@ export function NewPostPage() {
     setTagIds((current) =>
       current.includes(id) ? current.filter((tagId) => tagId !== id) : [...current, id],
     );
+  }
+
+  function openComposeMode(mode: Exclude<ComposeMode, 'choose'>) {
+    setSavedMessage(null);
+    window.history.pushState({ composeMode: mode }, '', `/posts/new?mode=${mode}`);
+    setComposeMode(mode);
+  }
+
+  function returnToPlatform() {
+    window.history.replaceState({ composeMode: 'choose' }, '', '/posts/new');
+    setComposeMode('choose');
   }
 
   function markdownAltText(filename: string) {
@@ -1046,7 +1073,7 @@ export function NewPostPage() {
           <div className="mt-10 grid grid-cols-2 gap-6">
             <button
               type="button"
-              onClick={() => setComposeMode('media')}
+              onClick={() => openComposeMode('media')}
               className={cn(
                 'group min-h-[420px] overflow-hidden rounded-[8px] border text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-[0_24px_50px_rgba(125,92,198,0.18)]',
                 isNight
@@ -1096,7 +1123,7 @@ export function NewPostPage() {
 
             <button
               type="button"
-              onClick={() => setComposeMode('text')}
+              onClick={() => openComposeMode('text')}
               className={cn(
                 'group min-h-[420px] overflow-hidden rounded-[8px] border text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-[0_24px_50px_rgba(125,92,198,0.18)]',
                 isNight
@@ -1177,7 +1204,7 @@ export function NewPostPage() {
             <div>
               <button
                 type="button"
-                onClick={() => setComposeMode('choose')}
+                onClick={returnToPlatform}
                 className="mb-4 text-sm font-medium text-[#7352bb]"
               >
                 {text.backToPostType}
@@ -1385,7 +1412,7 @@ export function NewPostPage() {
           <div>
             <button
               type="button"
-              onClick={() => setComposeMode('choose')}
+              onClick={returnToPlatform}
               className="mb-4 text-sm font-medium text-[#7352bb]"
             >
               {text.backToPostType}
