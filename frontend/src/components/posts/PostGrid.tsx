@@ -19,7 +19,7 @@ export function PostGrid({ posts, tone = 'day', variant = 'default' }: PostGridP
   }
 
   return (
-    <div className="columns-3 gap-7 [column-fill:_balance] 2xl:columns-4">
+    <div className="gap-7 [column-fill:_balance] [column-width:18rem]">
       {posts.map((post) => (
         <PostCard key={post.id} post={post} tone={tone} variant={variant} />
       ))}
