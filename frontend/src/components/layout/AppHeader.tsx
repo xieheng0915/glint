@@ -10,7 +10,7 @@ import {
 import Link from 'next/link';
 import { Avatar } from '@/components/ui/Avatar';
 import {
-  brandFont,
+  chineseBrandFont,
   englishBrandFont,
   useLanguage,
   type Language,
@@ -66,7 +66,7 @@ export function AppHeader() {
               isNight ? 'text-white' : 'text-[#514164]',
             )}
             style={{
-              fontFamily: language === 'en' ? englishBrandFont : brandFont,
+              fontFamily: language === 'en' ? englishBrandFont : chineseBrandFont,
               textShadow: '0 6px 18px rgba(125, 92, 198, 0.18)',
             }}
           >
