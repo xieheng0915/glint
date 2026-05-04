@@ -22,7 +22,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { PostGrid } from '@/components/posts/PostGrid';
-import { ErrorState, LoadingState } from '@/components/ui/StatusState';
+import { ErrorState } from '@/components/ui/StatusState';
 import {
   clearAuthTokens,
   cursorFromUrl,
@@ -33,7 +33,11 @@ import {
   loginUser,
   registerUser,
 } from '@/lib/api';
-import { useLanguage } from '@/lib/language';
+import {
+  brandFont,
+  getTemplateImage,
+  useLanguage,
+} from '@/lib/language';
 import { cn } from '@/lib/utils';
 
 type AuthMode = 'sign-in' | 'register';
@@ -56,6 +60,8 @@ const copy = {
     feedDescription: '收集旅行、手帐、摄影、插画和生活里的闪光瞬间。',
     loading: '正在加载已发布内容',
     loadMore: '加载更多',
+    emptyTitle: '还没有发布内容',
+    emptyMessage: '当 API 返回已发布文章时，它们会出现在这里。',
     authTitle: '登录后开始创作',
     authDescription: '注册或登录你的账号，然后继续进入创作页面。',
     email: '邮箱',
@@ -67,8 +73,10 @@ const copy = {
     createAccount: '创建账号',
     passwordHelp: '至少 10 个字符，避免常见密码或纯数字密码。',
     settings: '设置',
+    template: '模板',
     mode: '模式',
-    modeValue: '中文',
+    night: '夜光',
+    day: '白天',
     accountAuthTitle: '登录账号',
     accountAuthDescription: '登录后可以发布内容，也能保存你的创作记录。',
     checking: '检查中',
@@ -90,6 +98,8 @@ const copy = {
       'A quiet feed for field notes, essays, sketches, photographs, and small useful sparks.',
     loading: 'Loading published posts',
     loadMore: 'Load more',
+    emptyTitle: 'No published posts yet',
+    emptyMessage: 'Published posts will appear here when the API returns them.',
     authTitle: 'Sign in to start creating',
     authDescription: 'Create or sign in to your account, then continue to the composer.',
     email: 'Email',
@@ -101,8 +111,10 @@ const copy = {
     createAccount: 'Create account',
     passwordHelp: 'Use at least 10 characters. Avoid common or numeric-only passwords.',
     settings: 'Settings',
+    template: 'Templates',
     mode: 'Mode',
-    modeValue: 'English',
+    night: 'Night',
+    day: 'Day',
     accountAuthTitle: 'Sign in',
     accountAuthDescription: 'Sign in to publish, save drafts, and keep your creative history.',
     checking: 'Checking',
@@ -112,8 +124,10 @@ const copy = {
 export function HomePage() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { language, setLanguage } = useLanguage();
+  const { language, setTheme, template, theme } = useLanguage();
   const text = copy[language];
+  const isNight = theme === 'night';
+  const templateImage = getTemplateImage(template);
   const [hasToken, setHasToken] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authRedirectToComposer, setAuthRedirectToComposer] = useState(false);
@@ -220,25 +234,62 @@ export function HomePage() {
   }
 
   function toggleMode() {
-    setLanguage(language === 'zh' ? 'en' : 'zh');
+    setTheme(isNight ? 'day' : 'night');
   }
 
   return (
     <>
-    <main className="mx-auto grid min-w-[1024px] max-w-[1840px] grid-cols-[330px_1fr] gap-10 px-8 py-8">
-      <aside className="glint-panel sticky top-28 h-[calc(100vh-8.5rem)] rounded-[8px] p-5">
+    <main
+      className={cn(
+        'mx-auto grid min-w-[1024px] max-w-[1840px] grid-cols-[330px_1fr] gap-10 px-8 py-8',
+        isNight ? 'text-white' : '',
+      )}
+      style={{
+        backgroundImage: `${
+          isNight
+            ? 'linear-gradient(90deg, rgba(13, 10, 21, 0.94), rgba(24, 18, 35, 0.86))'
+            : 'linear-gradient(90deg, rgba(251, 249, 253, 0.76), rgba(255, 255, 255, 0.58))'
+        }, url(${templateImage})`,
+        backgroundPosition: 'center',
+        backgroundSize: 'cover',
+        fontFamily: language === 'zh' ? brandFont : undefined,
+      }}
+    >
+      <aside
+        className={cn(
+          'glint-panel sticky top-28 h-[calc(100vh-8.5rem)] rounded-[8px] p-5',
+          isNight
+            ? 'border-white/12 bg-[#15111f]/72 text-white shadow-[0_24px_70px_rgba(0,0,0,0.28)]'
+            : '',
+        )}
+      >
         <div className="flex items-center gap-3">
           <button
             type="button"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#ded4ea] bg-white/72 text-[#60586e] transition hover:border-[#c6b8de] hover:text-[#4e347f]"
+            className={cn(
+              'flex h-11 w-11 shrink-0 items-center justify-center rounded-full border transition',
+              isNight
+                ? 'border-white/15 bg-white/10 text-white hover:border-white/35'
+                : 'border-[#ded4ea] bg-white/72 text-[#60586e] hover:border-[#c6b8de] hover:text-[#4e347f]',
+            )}
             aria-label={text.filter}
           >
             <SlidersHorizontal className="h-5 w-5" aria-hidden="true" />
           </button>
-          <label className="flex h-11 flex-1 items-center gap-3 rounded-full border border-[#ddd4e7] bg-white/72 px-4 text-sm text-[#8a8494]">
+          <label
+            className={cn(
+              'flex h-11 flex-1 items-center gap-3 rounded-full border px-4 text-sm',
+              isNight
+                ? 'border-white/15 bg-white/10 text-white/70'
+                : 'border-[#ddd4e7] bg-white/72 text-[#8a8494]',
+            )}
+          >
             <Search className="h-5 w-5 shrink-0" aria-hidden="true" />
             <input
-              className="w-full bg-transparent outline-none placeholder:text-[#aaa2b5]"
+              className={cn(
+                'w-full bg-transparent outline-none',
+                isNight ? 'placeholder:text-white/48' : 'placeholder:text-[#aaa2b5]',
+              )}
               placeholder={text.search}
               type="search"
             />
@@ -259,9 +310,14 @@ export function HomePage() {
                   'flex h-11 w-full items-center gap-3 whitespace-nowrap rounded-[8px] px-4',
                   language === 'zh' ? 'text-[13px]' : 'text-sm',
                   index === 0
-                    ? 'bg-[#eee7f8] font-medium text-[#7352bb]'
-                    : 'text-[#5f596a] transition hover:bg-white/70',
-                  isCreateItem && 'font-medium text-[#7352bb]',
+                    ? isNight
+                      ? 'bg-white/16 font-medium text-white'
+                      : 'bg-[#eee7f8] font-medium text-[#7352bb]'
+                    : isNight
+                      ? 'text-white/78 transition hover:bg-white/10 hover:text-white'
+                      : 'text-[#5f596a] transition hover:bg-white/70',
+                  isCreateItem &&
+                    (isNight ? 'font-medium text-white' : 'font-medium text-[#7352bb]'),
                 )}
               >
                 <item.icon className="h-5 w-5" aria-hidden="true" />
@@ -273,20 +329,70 @@ export function HomePage() {
 
         <div className="absolute bottom-5 left-5 right-5">
           {settingsOpen ? (
-            <div className="mb-3 overflow-hidden rounded-[8px] border border-[#e0d6eb] bg-white/95 p-2 shadow-[0_18px_44px_rgba(68,54,86,0.16)]">
+            <div
+              className={cn(
+                'mb-3 overflow-hidden rounded-[8px] border p-2 shadow-[0_18px_44px_rgba(68,54,86,0.16)]',
+                isNight
+                  ? 'border-white/12 bg-[#211a2d]/96 text-white'
+                  : 'border-[#e0d6eb] bg-white/95',
+              )}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setSettingsOpen(false);
+                  router.push('/templates');
+                }}
+                className={cn(
+                  'flex h-11 w-full items-center justify-between rounded-[8px] px-3 text-sm transition',
+                  isNight
+                    ? 'text-white/82 hover:bg-white/10'
+                    : 'text-[#5f596a] hover:bg-[#f3eef8]',
+                )}
+              >
+                <span>{text.template}</span>
+              </button>
               <button
                 type="button"
                 onClick={toggleMode}
-                className="flex h-11 w-full items-center justify-between rounded-[8px] px-3 text-sm text-[#5f596a] transition hover:bg-[#f3eef8]"
+                className={cn(
+                  'mt-1 flex h-11 w-full items-center justify-between rounded-[8px] px-3 text-sm transition',
+                  isNight
+                    ? 'text-white/82 hover:bg-white/10'
+                    : 'text-[#5f596a] hover:bg-[#f3eef8]',
+                )}
               >
                 <span>{text.mode}</span>
-                <span className="text-xs text-[#8a8493]">{text.modeValue}</span>
+                <span className="flex items-center gap-2 text-xs">
+                  <span className={isNight ? 'text-white/72' : 'text-[#8a8493]'}>
+                    {isNight ? text.day : text.night}
+                  </span>
+                  <span
+                    className={cn(
+                      'relative h-5 w-9 rounded-full transition',
+                      isNight ? 'bg-[#8d6cdf]' : 'bg-[#ded4ea]',
+                    )}
+                    aria-hidden="true"
+                  >
+                    <span
+                      className={cn(
+                        'absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition',
+                        isNight ? 'left-[18px]' : 'left-0.5',
+                      )}
+                    />
+                  </span>
+                </span>
               </button>
               <button
                 type="button"
                 onClick={currentUserQuery.data ? signOut : openAccountAuth}
                 disabled={hasToken && currentUserQuery.isLoading}
-                className="mt-1 flex h-11 w-full items-center justify-between rounded-[8px] px-3 text-sm text-[#5f596a] transition hover:bg-[#f3eef8] disabled:cursor-not-allowed disabled:opacity-55"
+                className={cn(
+                  'mt-1 flex h-11 w-full items-center justify-between rounded-[8px] px-3 text-sm transition disabled:cursor-not-allowed disabled:opacity-55',
+                  isNight
+                    ? 'text-white/82 hover:bg-white/10'
+                    : 'text-[#5f596a] hover:bg-[#f3eef8]',
+                )}
               >
                 <span>
                   {hasToken && currentUserQuery.isLoading
@@ -301,7 +407,12 @@ export function HomePage() {
           <button
             type="button"
             onClick={() => setSettingsOpen((open) => !open)}
-            className="flex h-12 w-full items-center gap-3 rounded-[8px] border border-[#dfd5ea] bg-white/72 px-4 text-sm font-medium text-[#514164] shadow-sm transition hover:border-[#c6b8de] hover:bg-white"
+            className={cn(
+              'flex h-12 w-full items-center gap-3 rounded-[8px] border px-4 text-sm font-medium shadow-sm transition',
+              isNight
+                ? 'border-white/15 bg-white/10 text-white hover:border-white/35 hover:bg-white/14'
+                : 'border-[#dfd5ea] bg-white/72 text-[#514164] hover:border-[#c6b8de] hover:bg-white',
+            )}
             aria-expanded={settingsOpen}
           >
             <Menu className="h-5 w-5" aria-hidden="true" />
@@ -313,25 +424,78 @@ export function HomePage() {
       <section className="min-w-0">
         <div className="mb-7 flex items-end justify-between">
           <div>
-            <p className="text-sm font-medium uppercase tracking-[0.18em] text-[#9b8ab9]">
+            <p
+              className={cn(
+                'text-sm font-medium uppercase tracking-[0.18em]',
+                isNight ? 'text-white/62' : 'text-[#9b8ab9]',
+              )}
+            >
               {text.feedKicker}
             </p>
-            <h1 className="mt-2 text-4xl font-semibold tracking-normal text-[#2f2938]">
+            <h1
+              className={cn(
+                'mt-2 text-4xl font-semibold tracking-normal',
+                isNight ? 'text-white' : 'text-[#2f2938]',
+              )}
+            >
               {text.feedTitle}
             </h1>
           </div>
-          <p className="max-w-md text-right text-sm leading-6 text-[#746f7d]">
+          <p
+            className={cn(
+              'max-w-md text-right text-sm leading-6',
+              isNight ? 'text-white/72' : 'text-[#746f7d]',
+            )}
+          >
             {text.feedDescription}
           </p>
         </div>
 
         {postsQuery.isLoading ? (
-          <LoadingState label={text.loading} />
+          <div
+            className={cn(
+              'flex min-h-48 items-center justify-center rounded-[8px] border border-dashed text-sm',
+              isNight
+                ? 'border-white/18 bg-white/8 text-white'
+                : 'border-[#d9cdec] bg-white/55 text-[#777184]',
+            )}
+          >
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+            {text.loading}
+          </div>
         ) : postsQuery.isError ? (
           <ErrorState message={getApiErrorMessage(postsQuery.error)} />
         ) : (
           <>
-            <PostGrid posts={posts} variant="coverOnly" />
+            {posts.length ? (
+              <PostGrid posts={posts} variant="coverOnly" />
+            ) : (
+              <div
+                className={cn(
+                  'rounded-[8px] border border-dashed p-10 text-center',
+                  isNight
+                    ? 'border-white/18 bg-white/8 text-white'
+                    : 'border-[#d9cdec] bg-white/60',
+                )}
+              >
+                <p
+                  className={cn(
+                    'text-base font-semibold',
+                    isNight ? 'text-white' : 'text-[#2f2938]',
+                  )}
+                >
+                  {text.emptyTitle}
+                </p>
+                <p
+                  className={cn(
+                    'mt-2 text-sm',
+                    isNight ? 'text-white/72' : 'text-[#777184]',
+                  )}
+                >
+                  {text.emptyMessage}
+                </p>
+              </div>
+            )}
 
             {postsQuery.hasNextPage ? (
               <div className="mt-8 flex justify-center">
@@ -339,7 +503,12 @@ export function HomePage() {
                   type="button"
                   onClick={() => postsQuery.fetchNextPage()}
                   disabled={postsQuery.isFetchingNextPage}
-                  className="inline-flex h-11 items-center rounded-full border border-[#d8cde6] bg-white/80 px-6 text-sm font-medium text-[#5d4d76] shadow-sm transition hover:border-[#bba8d9] disabled:cursor-not-allowed disabled:opacity-60"
+                  className={cn(
+                    'inline-flex h-11 items-center rounded-full border px-6 text-sm font-medium shadow-sm transition disabled:cursor-not-allowed disabled:opacity-60',
+                    isNight
+                      ? 'border-white/15 bg-white/10 text-white hover:border-white/35'
+                      : 'border-[#d8cde6] bg-white/80 text-[#5d4d76] hover:border-[#bba8d9]',
+                  )}
                 >
                   {postsQuery.isFetchingNextPage ? (
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />

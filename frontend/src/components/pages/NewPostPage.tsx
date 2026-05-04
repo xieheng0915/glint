@@ -2,19 +2,16 @@
 
 import {
   Bot,
-  CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   FileText,
   GripVertical,
-  Hash,
   Image as ImageIcon,
   Loader2,
   LogOut,
   Play,
   Plus,
-  Quote,
   Save,
   Send,
   Sparkles,
@@ -25,7 +22,6 @@ import {
   Video,
   X,
 } from 'lucide-react';
-import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ErrorState, LoadingState } from '@/components/ui/StatusState';
@@ -49,6 +45,11 @@ import {
   type MediaAsset,
 } from '@/lib/api';
 import { formatDate } from '@/lib/format';
+import {
+  brandFont,
+  getTemplateImage,
+  useLanguage,
+} from '@/lib/language';
 import { cn } from '@/lib/utils';
 
 const generationModes: GenerateContentMode[] = [
@@ -62,13 +63,52 @@ const generationModes: GenerateContentMode[] = [
 
 const tones: GenerateContentTone[] = ['neutral', 'professional', 'casual', 'playful'];
 const mediaFormats = ['Image', 'Video', 'Text', 'Sticker'];
-const textTools = [
-  { label: 'Text', icon: FileText },
-  { label: 'Image', icon: ImageIcon },
-  { label: 'Video', icon: Video },
-  { label: 'Quote', icon: Quote },
-  { label: 'Tag', icon: Hash },
-];
+
+const copy = {
+  zh: {
+    platformTitle: '创作平台',
+    platformDescription:
+      '先选择创作画布。图文视频适合连续图片或视频，长文创作会打开专注的 Markdown 写作台。',
+    mediaKicker: 'Media post',
+    mediaTitle: '发布图文视频',
+    mediaDescription:
+      '上传多张图片或视频，预览前后顺序，再补充标题、标签、分类、封面和正文说明。',
+    textKicker: 'Long-form',
+    textTitle: '长文创作',
+    textDescription: '打开 Markdown 写作台，旁边保留封面、目录和 AI 创作历史。',
+    backToPostType: '返回创作平台',
+    saveDraft: '保存草稿',
+    publish: '发布',
+    draftSaved: '草稿已保存。',
+    published: '已发布。',
+    mediaUploaded: '媒体已上传。',
+    coverSelected: '封面已选择。',
+    signedOut: '已退出登录。',
+    signInRequired: '登录后可以上传媒体、生成草稿或保存文章。',
+  },
+  en: {
+    platformTitle: 'Creation platform',
+    platformDescription:
+      'Choose the canvas first. Media posts are built around image or video sequencing. Long-form posts open a focused Markdown desk.',
+    mediaKicker: 'Media post',
+    mediaTitle: 'Media post',
+    mediaDescription:
+      'Upload multiple images or videos, review them with previous and next controls, then publish with title, tags, category, cover, and notes.',
+    textKicker: 'Long-form',
+    textTitle: 'Long-form',
+    textDescription:
+      'Open a Markdown writing desk with document structure, cover, table of contents, and AI writing history ready beside the editor.',
+    backToPostType: 'Back to post type',
+    saveDraft: 'Save draft',
+    publish: 'Publish',
+    draftSaved: 'Draft saved.',
+    published: 'Published.',
+    mediaUploaded: 'Media uploaded.',
+    coverSelected: 'Cover selected.',
+    signedOut: 'Signed out.',
+    signInRequired: 'Sign in before uploading media, generating drafts, or saving posts.',
+  },
+};
 
 type AuthMode = 'sign-in' | 'register';
 type ComposeMode = 'choose' | 'media' | 'text';
@@ -84,8 +124,21 @@ type UploadedMedia = {
 };
 
 export function NewPostPage() {
-  const router = useRouter();
   const queryClient = useQueryClient();
+  const { language, template, theme } = useLanguage();
+  const text = copy[language];
+  const isNight = theme === 'night';
+  const templateImage = getTemplateImage(template);
+  const pageStyle = {
+    backgroundImage: `${
+      isNight
+        ? 'linear-gradient(90deg, rgba(13, 10, 21, 0.94), rgba(24, 18, 35, 0.86))'
+        : 'linear-gradient(90deg, rgba(251, 249, 253, 0.7), rgba(255, 255, 255, 0.54))'
+    }, url(${templateImage})`,
+    backgroundPosition: 'center',
+    backgroundSize: 'cover',
+    fontFamily: language === 'zh' ? brandFont : undefined,
+  };
 
   const [composeMode, setComposeMode] = useState<ComposeMode>('choose');
   const [title, setTitle] = useState('');
@@ -191,13 +244,10 @@ export function NewPostPage() {
         tag_ids: tagIds,
         status,
       }),
-    onSuccess: (post, status) => {
-      setSavedMessage(status === 'published' ? 'Published.' : 'Draft saved.');
+    onSuccess: (_post, status) => {
+      setSavedMessage(status === 'published' ? text.published : text.draftSaved);
       queryClient.invalidateQueries({ queryKey: ['posts'] });
-
-      if (status === 'published' && 'slug' in post) {
-        router.push(`/posts/${post.slug}`);
-      }
+      setComposeMode('choose');
     },
   });
 
@@ -328,7 +378,7 @@ export function NewPostPage() {
     clearAuthTokens();
     setHasToken(false);
     setAuthVersion((version) => version + 1);
-    setSavedMessage('Signed out.');
+    setSavedMessage(text.signedOut);
     queryClient.removeQueries({ queryKey: ['current-user'] });
     queryClient.removeQueries({ queryKey: ['generation-history'] });
   }
@@ -398,7 +448,7 @@ export function NewPostPage() {
         if (media.media_type === 'image') {
           setCoverMediaId((current) => current ?? media.id);
         }
-        setSavedMessage('Media uploaded.');
+        setSavedMessage(text.mediaUploaded);
       } catch (error) {
         updateGalleryMedia(item.id, {
           status: 'failed',
@@ -482,7 +532,7 @@ export function NewPostPage() {
             onClick={() => {
               if (!item.media || item.media.media_type !== 'image') return;
               setCoverMediaId(item.media.id);
-              setSavedMessage('Cover selected.');
+              setSavedMessage(text.coverSelected);
             }}
             disabled={!item.media || item.media.media_type !== 'image'}
             className={cn(
@@ -531,7 +581,7 @@ export function NewPostPage() {
           className="inline-flex h-11 items-center rounded-full border border-[#d7cbe7] bg-white/76 px-5 text-sm font-medium text-[#5d4d76] transition hover:border-[#bba8d9] disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Save className="mr-2 h-4 w-4" aria-hidden="true" />
-          Save draft
+          {text.saveDraft}
         </button>
         <button
           type="button"
@@ -544,7 +594,7 @@ export function NewPostPage() {
           ) : (
             <Send className="mr-2 h-4 w-4" aria-hidden="true" />
           )}
-          Publish
+          {text.publish}
         </button>
       </div>
     );
@@ -570,7 +620,7 @@ export function NewPostPage() {
 
         {!isSignedIn ? (
           <div className="mb-5 rounded-[8px] border border-[#ead8c1] bg-[#fffaf4] px-4 py-3 text-sm text-[#82623c]">
-            Sign in before uploading media, generating drafts, or saving posts.
+            {text.signInRequired}
           </div>
         ) : null}
       </>
@@ -960,18 +1010,36 @@ export function NewPostPage() {
 
   if (composeMode === 'choose') {
     return (
-      <main className="mx-auto grid min-w-[1024px] max-w-[1600px] grid-cols-[minmax(0,1fr)_380px] gap-8 px-8 py-10">
-        <section className="glint-panel overflow-hidden rounded-[8px] p-10">
+      <main
+        className={cn(
+          'mx-auto grid min-w-[1024px] max-w-[1600px] grid-cols-[minmax(0,1fr)_380px] gap-8 px-8 py-10',
+          isNight ? 'text-white' : '',
+        )}
+        style={pageStyle}
+      >
+        <section
+          className={cn(
+            'glint-panel overflow-hidden rounded-[8px] p-10',
+            isNight ? 'border-white/12 bg-[#15111f]/72' : '',
+          )}
+        >
           <div className="max-w-3xl">
-            <p className="text-sm font-medium uppercase tracking-[0.18em] text-[#9b8ab9]">
-              Create
-            </p>
-            <h1 className="mt-3 text-5xl font-semibold tracking-normal text-[#2f2938]">
-              Start a new post
+            <h1
+              className={cn(
+                'text-5xl font-semibold tracking-normal',
+                isNight ? 'text-white' : 'text-[#2f2938]',
+              )}
+              style={language === 'zh' ? { fontFamily: brandFont } : undefined}
+            >
+              {text.platformTitle}
             </h1>
-            <p className="mt-4 max-w-2xl text-base leading-7 text-[#746f7d]">
-              Choose the canvas first. Media posts are built around image or video
-              sequencing. Long-form posts open a focused Markdown desk.
+            <p
+              className={cn(
+                'mt-4 max-w-2xl text-base leading-7',
+                isNight ? 'text-white/72' : 'text-[#746f7d]',
+              )}
+            >
+              {text.platformDescription}
             </p>
           </div>
 
@@ -979,16 +1047,23 @@ export function NewPostPage() {
             <button
               type="button"
               onClick={() => setComposeMode('media')}
-              className="group min-h-[420px] overflow-hidden rounded-[8px] border border-[#e5ddec] bg-white/70 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#bba8d9] hover:shadow-[0_24px_50px_rgba(125,92,198,0.18)]"
+              className={cn(
+                'group min-h-[420px] overflow-hidden rounded-[8px] border text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-[0_24px_50px_rgba(125,92,198,0.18)]',
+                isNight
+                  ? 'border-white/12 bg-white/8 hover:border-white/32'
+                  : 'border-[#e5ddec] bg-white/70 hover:border-[#bba8d9]',
+              )}
             >
               <div className="relative h-56 bg-[#efe8f8]">
                 <div
                   className="absolute inset-0 opacity-95"
                   style={{
                     backgroundImage:
-                      'linear-gradient(135deg, rgba(125,92,198,0.24), rgba(255,255,255,0.2)), url(/images/mainpage-fuji-sakura.png)',
-                    backgroundPosition: 'left bottom',
-                    backgroundSize: '980px auto',
+                      'linear-gradient(135deg, rgba(125,92,198,0.18), rgba(255,255,255,0.16)), url(' +
+                      templateImage +
+                      ')',
+                    backgroundPosition: 'center',
+                    backgroundSize: 'cover',
                   }}
                 />
                 <span className="absolute bottom-5 left-5 flex h-14 w-14 items-center justify-center rounded-full bg-white/86 text-[#7352bb] shadow-sm">
@@ -997,14 +1072,24 @@ export function NewPostPage() {
               </div>
               <div className="p-6">
                 <p className="text-sm font-medium uppercase tracking-[0.18em] text-[#9b8ab9]">
-                  Media post
+                  {text.mediaKicker}
                 </p>
-                <h2 className="mt-2 text-3xl font-semibold text-[#2f2938]">
-                  发布图文视频
+                <h2
+                  className={cn(
+                    'mt-2 text-3xl font-semibold',
+                    isNight ? 'text-white' : 'text-[#2f2938]',
+                  )}
+                  style={language === 'zh' ? { fontFamily: brandFont } : undefined}
+                >
+                  {text.mediaTitle}
                 </h2>
-                <p className="mt-3 text-sm leading-6 text-[#746f7d]">
-                  Upload multiple images or videos, review them with previous and next
-                  controls, then publish with title, tags, category, cover, and notes.
+                <p
+                  className={cn(
+                    'mt-3 text-sm leading-6',
+                    isNight ? 'text-white/68' : 'text-[#746f7d]',
+                  )}
+                >
+                  {text.mediaDescription}
                 </p>
               </div>
             </button>
@@ -1012,9 +1097,25 @@ export function NewPostPage() {
             <button
               type="button"
               onClick={() => setComposeMode('text')}
-              className="group min-h-[420px] overflow-hidden rounded-[8px] border border-[#e5ddec] bg-white/70 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#bba8d9] hover:shadow-[0_24px_50px_rgba(125,92,198,0.18)]"
+              className={cn(
+                'group min-h-[420px] overflow-hidden rounded-[8px] border text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-[0_24px_50px_rgba(125,92,198,0.18)]',
+                isNight
+                  ? 'border-white/12 bg-white/8 hover:border-white/32'
+                  : 'border-[#e5ddec] bg-white/70 hover:border-[#bba8d9]',
+              )}
             >
               <div className="relative h-56 bg-[#f8f5fb]">
+                <div
+                  className="absolute inset-0 opacity-80"
+                  style={{
+                    backgroundImage:
+                      'linear-gradient(135deg, rgba(255,255,255,0.5), rgba(125,92,198,0.14)), url(' +
+                      templateImage +
+                      ')',
+                    backgroundPosition: 'center',
+                    backgroundSize: 'cover',
+                  }}
+                />
                 <div className="absolute inset-7 rounded-[8px] border border-[#ddd4e7] bg-white/82 p-5 shadow-sm">
                   <div className="mb-4 h-4 w-32 rounded-full bg-[#ded1f7]" />
                   <div className="space-y-3">
@@ -1030,14 +1131,24 @@ export function NewPostPage() {
               </div>
               <div className="p-6">
                 <p className="text-sm font-medium uppercase tracking-[0.18em] text-[#9b8ab9]">
-                  Long-form
+                  {text.textKicker}
                 </p>
-                <h2 className="mt-2 text-3xl font-semibold text-[#2f2938]">
-                  长文创作
+                <h2
+                  className={cn(
+                    'mt-2 text-3xl font-semibold',
+                    isNight ? 'text-white' : 'text-[#2f2938]',
+                  )}
+                  style={language === 'zh' ? { fontFamily: brandFont } : undefined}
+                >
+                  {text.textTitle}
                 </h2>
-                <p className="mt-3 text-sm leading-6 text-[#746f7d]">
-                  Open a Markdown writing desk with document structure, cover, table of
-                  contents, and AI writing history ready beside the editor.
+                <p
+                  className={cn(
+                    'mt-3 text-sm leading-6',
+                    isNight ? 'text-white/68' : 'text-[#746f7d]',
+                  )}
+                >
+                  {text.textDescription}
                 </p>
               </div>
             </button>
@@ -1054,7 +1165,13 @@ export function NewPostPage() {
 
   if (composeMode === 'media') {
     return (
-      <main className="mx-auto grid min-w-[1024px] max-w-[1800px] grid-cols-[minmax(0,1fr)_430px] gap-7 px-8 py-8">
+      <main
+        className={cn(
+          'mx-auto grid min-w-[1024px] max-w-[1800px] grid-cols-[minmax(0,1fr)_430px] gap-7 px-8 py-8',
+          isNight ? 'text-white' : '',
+        )}
+        style={pageStyle}
+      >
         <section className="min-w-0">
           <div className="mb-5 flex items-center justify-between gap-5">
             <div>
@@ -1063,13 +1180,19 @@ export function NewPostPage() {
                 onClick={() => setComposeMode('choose')}
                 className="mb-4 text-sm font-medium text-[#7352bb]"
               >
-                Back to post type
+                {text.backToPostType}
               </button>
               <p className="text-sm font-medium uppercase tracking-[0.18em] text-[#9b8ab9]">
-                Media
+                {text.mediaKicker}
               </p>
-              <h1 className="mt-2 text-4xl font-semibold tracking-normal text-[#2f2938]">
-                发布随笔
+              <h1
+                className={cn(
+                  'mt-2 text-4xl font-semibold tracking-normal',
+                  isNight ? 'text-white' : 'text-[#2f2938]',
+                )}
+                style={language === 'zh' ? { fontFamily: brandFont } : undefined}
+              >
+                {text.mediaTitle}
               </h1>
             </div>
             {renderSaveButtons(true)}
@@ -1202,7 +1325,7 @@ export function NewPostPage() {
                           onClick={() => {
                             if (!item.media) return;
                             setCoverMediaId(item.media.id);
-                            setSavedMessage('Cover selected.');
+                            setSavedMessage(text.coverSelected);
                           }}
                           className={cn(
                             'relative h-20 overflow-hidden rounded-[8px] border bg-white',
@@ -1250,39 +1373,13 @@ export function NewPostPage() {
   }
 
   return (
-    <main className="mx-auto grid min-w-[1024px] max-w-[1840px] grid-cols-[96px_minmax(0,1fr)_370px] gap-7 px-8 py-8">
-      <aside className="sticky top-28 h-[calc(100vh-8.5rem)]">
-        <div className="glint-panel flex h-full flex-col items-center justify-between rounded-[8px] py-5">
-          <div className="space-y-4">
-            {textTools.map((item, index) => (
-              <button
-                key={item.label}
-                type="button"
-                onClick={() => {
-                  if (item.label === 'Image' || item.label === 'Video') {
-                    setComposeMode('media');
-                  }
-                }}
-                className={cn(
-                  'flex h-14 w-14 items-center justify-center rounded-[8px] transition',
-                  index === 0
-                    ? 'bg-[#eee7f8] text-[#7352bb]'
-                    : 'text-[#60586e] hover:bg-white/80',
-                )}
-                aria-label={item.label}
-              >
-                <item.icon className="h-6 w-6" aria-hidden="true" />
-              </button>
-            ))}
-          </div>
-          {savedMessage ? (
-            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#eef8f1] text-[#4f9865]">
-              <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
-            </span>
-          ) : null}
-        </div>
-      </aside>
-
+    <main
+      className={cn(
+        'mx-auto grid min-w-[1024px] max-w-[1840px] grid-cols-[minmax(0,1fr)_370px] gap-7 px-8 py-8',
+        isNight ? 'text-white' : '',
+      )}
+      style={pageStyle}
+    >
       <section className="min-w-0">
         <div className="mb-5 flex items-center justify-between gap-5">
           <div>
@@ -1291,13 +1388,19 @@ export function NewPostPage() {
               onClick={() => setComposeMode('choose')}
               className="mb-4 text-sm font-medium text-[#7352bb]"
             >
-              Back to post type
+              {text.backToPostType}
             </button>
             <p className="text-sm font-medium uppercase tracking-[0.18em] text-[#9b8ab9]">
-              Write
+              {text.textKicker}
             </p>
-            <h1 className="mt-2 text-4xl font-semibold tracking-normal text-[#2f2938]">
-              长文创作
+            <h1
+              className={cn(
+                'mt-2 text-4xl font-semibold tracking-normal',
+                isNight ? 'text-white' : 'text-[#2f2938]',
+              )}
+              style={language === 'zh' ? { fontFamily: brandFont } : undefined}
+            >
+              {text.textTitle}
             </h1>
           </div>
           {renderSaveButtons(true)}
@@ -1364,7 +1467,7 @@ export function NewPostPage() {
               value={content}
               onChange={(event) => setContent(event.target.value)}
               rows={22}
-              className="glint-scrollbar mt-8 w-full resize-y rounded-[8px] border border-transparent bg-white/50 p-6 font-serif text-lg leading-9 text-[#3f3949] outline-none transition placeholder:text-[#aaa2b5] focus:border-[#d8cde6] focus:bg-white/76"
+              className="glint-scrollbar mt-8 w-full resize-y rounded-[8px] border border-transparent bg-white/50 p-6 text-lg leading-9 text-[#3f3949] outline-none transition placeholder:text-[#aaa2b5] focus:border-[#d8cde6] focus:bg-white/76"
               placeholder={'Start writing in Markdown...\n\n## A heading can build the table of contents\n\nYour story begins here.'}
             />
           </div>
@@ -1384,7 +1487,7 @@ export function NewPostPage() {
               disabled={!canSubmit() || createMutation.isPending}
               className="h-9 rounded-full border border-[#d7cbe7] bg-white/70 px-4 text-xs font-medium text-[#5d4d76] transition hover:border-[#bba8d9] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Save
+              {text.saveDraft}
             </button>
           </div>
 
@@ -1448,7 +1551,7 @@ export function NewPostPage() {
                     onClick={() => {
                       if (!item.media) return;
                       setCoverMediaId(item.media.id);
-                      setSavedMessage('Cover selected.');
+                      setSavedMessage(text.coverSelected);
                     }}
                     className={cn(
                       'h-14 overflow-hidden rounded-[8px] border',
