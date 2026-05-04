@@ -431,6 +431,35 @@ export async function getMedia(mediaId: UUID) {
   return data;
 }
 
+export function normalizeMediaUrl(url: string | null | undefined) {
+  if (!url) return null;
+
+  try {
+    const parsed = new URL(url);
+    if (
+      parsed.hostname === 'localhost' ||
+      parsed.hostname === '127.0.0.1' ||
+      parsed.hostname === 'backend'
+    ) {
+      return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    }
+  } catch {
+    // Relative URLs are expected in local/dev environments.
+  }
+
+  return url;
+}
+
+export function getBestMediaUrl(media: MediaAsset) {
+  return normalizeMediaUrl(
+    media.variants?.medium_800 ??
+      media.variants?.large_1600 ??
+      media.variants?.thumbnail_200 ??
+      media.variants?.thumbnail ??
+      media.original_url,
+  );
+}
+
 export async function uploadMediaFile(file: File) {
   const token = getStoredAccessToken();
   if (!token) {
