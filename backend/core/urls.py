@@ -19,6 +19,7 @@ urlpatterns = [
         path('auth/', include('apps.users.auth_urls')),
         path('users/', include('apps.users.urls')),
         path('me/profile/', user_views.ProfileView.as_view(), name='me-profile'),
+        path('me/posts/', post_views.MyPostsView.as_view(), name='me-posts'),
         path('me/drafts/', post_views.MyDraftsView.as_view(), name='me-drafts'),
         path('posts/', include('apps.posts.urls')),
         path('categories/', post_views.CategoryListView.as_view(), name='category-list'),
