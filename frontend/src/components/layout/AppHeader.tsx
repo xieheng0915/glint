@@ -2,10 +2,9 @@
 
 import {
   Bell,
-  SlidersHorizontal,
   Feather,
-  Menu,
   Search,
+  SlidersHorizontal,
   Sparkles,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -46,14 +45,6 @@ export function AppHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-[#e7e0ef] bg-white/76 backdrop-blur-2xl">
       <div className="mx-auto flex h-20 min-w-[1024px] max-w-[1840px] items-center gap-4 px-8">
-        <button
-          className="flex h-12 w-12 items-center justify-center rounded-[8px] bg-[#f0ecf7] text-[#30283a] shadow-sm transition hover:bg-[#e8e0f3]"
-          type="button"
-          aria-label="Open navigation"
-        >
-          <Menu className="h-6 w-6" aria-hidden="true" />
-        </button>
-
         <Link href="/" className="mr-2 flex items-center gap-3">
           <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#ede6fa] text-[#7653be]">
             <Sparkles className="h-5 w-5" aria-hidden="true" />
