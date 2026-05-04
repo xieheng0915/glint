@@ -1,6 +1,6 @@
 'use client';
 
-import { Loader2, Save } from 'lucide-react';
+import { Camera, Loader2, Save } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -21,6 +21,9 @@ const copy = {
     title: '个人资料',
     description: '更新昵称和个人签名，这些信息会显示在你的个人主页。',
     nickname: '昵称',
+    avatar: '头像',
+    uploadAvatar: '上传头像',
+    avatarSaved: '头像已更新。',
     email: '邮箱',
     signature: '个人签名',
     save: '保存资料',
@@ -36,6 +39,9 @@ const copy = {
     title: 'Profile',
     description: 'Update your nickname and signature for your profile page.',
     nickname: 'Nickname',
+    avatar: 'Avatar',
+    uploadAvatar: 'Upload avatar',
+    avatarSaved: 'Avatar updated.',
     email: 'Email',
     signature: 'Signature',
     save: 'Save profile',
@@ -100,11 +106,33 @@ export function ProfileSettingsPage() {
     },
   });
 
+  const avatarMutation = useMutation({
+    mutationFn: (file: File) => {
+      const body = new FormData();
+      body.append('avatar', file);
+      return updateProfile(body);
+    },
+    onSuccess: (user) => {
+      setSavedMessage(text.avatarSaved);
+      queryClient.setQueryData(['current-user'], user);
+      queryClient.invalidateQueries({ queryKey: ['current-user'] });
+    },
+  });
+
   function submitProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSavedMessage(null);
     profileMutation.reset();
     profileMutation.mutate();
+  }
+
+  function uploadAvatar(files: FileList | null) {
+    const file = files?.[0];
+    if (!file) return;
+
+    setSavedMessage(null);
+    avatarMutation.reset();
+    avatarMutation.mutate(file);
   }
 
   return (
@@ -154,12 +182,40 @@ export function ProfileSettingsPage() {
         ) : currentUserQuery.data ? (
           <>
             <div className="flex items-center gap-5">
-              <Avatar
-                alt={currentUserQuery.data.username}
-                src={currentUserQuery.data.avatar}
-                size="lg"
-                className={isNight ? 'ring-white/20' : ''}
-              />
+              <div>
+                <Avatar
+                  alt={currentUserQuery.data.username}
+                  src={currentUserQuery.data.avatar}
+                  size="lg"
+                  className={isNight ? 'ring-white/20' : ''}
+                />
+                <label
+                  className={cn(
+                    'mt-3 inline-flex h-9 cursor-pointer items-center rounded-full border px-4 text-xs font-medium transition',
+                    isNight
+                      ? 'border-white/15 bg-white/10 text-white hover:border-white/35'
+                      : 'border-[#d7cbe7] bg-white/70 text-[#5d4d76] hover:border-[#bba8d9]',
+                  )}
+                >
+                  {avatarMutation.isPending ? (
+                    <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Camera className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  {text.uploadAvatar}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="sr-only"
+                    onChange={(event) => {
+                      uploadAvatar(event.currentTarget.files);
+                      event.currentTarget.value = '';
+                    }}
+                    disabled={avatarMutation.isPending}
+                    aria-label={text.avatar}
+                  />
+                </label>
+              </div>
               <div>
                 <h1
                   className={cn(
@@ -223,6 +279,13 @@ export function ProfileSettingsPage() {
                 <ErrorState
                   title="Profile could not be saved"
                   message={getApiErrorMessage(profileMutation.error)}
+                />
+              ) : null}
+
+              {avatarMutation.isError ? (
+                <ErrorState
+                  title="Avatar could not be uploaded"
+                  message={getApiErrorMessage(avatarMutation.error)}
                 />
               ) : null}
 
