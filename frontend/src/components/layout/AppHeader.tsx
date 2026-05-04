@@ -59,14 +59,10 @@ export function AppHeader() {
               'whitespace-nowrap text-[30px] font-semibold tracking-normal',
               isNight ? 'text-white' : 'text-[#514164]',
             )}
-            style={
-              language === 'zh'
-                ? {
-                    fontFamily: brandFont,
-                    textShadow: '0 6px 18px rgba(125, 92, 198, 0.18)',
-                  }
-                : undefined
-            }
+            style={{
+              fontFamily: brandFont,
+              textShadow: '0 6px 18px rgba(125, 92, 198, 0.18)',
+            }}
           >
             {copy.brand}
           </span>

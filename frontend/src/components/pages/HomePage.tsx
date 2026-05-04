@@ -52,7 +52,6 @@ const copy = {
       { label: '发现', icon: Compass },
       { label: '关注', icon: Users },
       { label: '收藏', icon: Bookmark },
-      { label: '稍后阅读', icon: Bookmark },
       { label: '最近浏览', icon: Clock },
     ],
     feedKicker: '首页',
@@ -90,7 +89,6 @@ const copy = {
       { label: 'Discover', icon: Compass },
       { label: 'Following', icon: Users },
       { label: 'Saved', icon: Bookmark },
-      { label: 'Later', icon: Clock },
     ],
     feedKicker: 'Home feed',
     feedTitle: 'Fresh glints from the community',
@@ -468,7 +466,11 @@ export function HomePage() {
         ) : (
           <>
             {posts.length ? (
-              <PostGrid posts={posts} variant="coverOnly" />
+              <PostGrid
+                posts={posts}
+                tone={isNight ? 'night' : 'day'}
+                variant="coverOnly"
+              />
             ) : (
               <div
                 className={cn(
