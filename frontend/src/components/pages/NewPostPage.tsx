@@ -1,19 +1,28 @@
 'use client';
 
 import {
+  Archive,
+  BarChart3,
   Bot,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Eye,
   FileText,
   GripVertical,
+  Heart,
+  Home,
   Image as ImageIcon,
   Loader2,
   LogOut,
+  LockKeyhole,
+  NotebookText,
+  PencilLine,
   Play,
   Plus,
   Save,
   Send,
+  ShieldCheck,
   Sparkles,
   Star,
   Trash2,
@@ -27,6 +36,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ErrorState, LoadingState } from '@/components/ui/StatusState';
 import {
   clearAuthTokens,
+  archivePost,
   createPost,
   deleteGeneration,
   generateContent,
@@ -35,6 +45,7 @@ import {
   getCategories,
   getCurrentUser,
   getGenerationHistory,
+  getMyPosts,
   getStoredAccessToken,
   getTags,
   loginUser,
@@ -42,7 +53,9 @@ import {
   uploadMediaFile,
   type GenerateContentMode,
   type GenerateContentTone,
+  type ManagedPost,
   type MediaAsset,
+  type PostStatus,
 } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import {
@@ -63,12 +76,43 @@ const generationModes: GenerateContentMode[] = [
 
 const tones: GenerateContentTone[] = ['neutral', 'professional', 'casual', 'playful'];
 const mediaFormats = ['Image', 'Video', 'Text', 'Sticker'];
+const noteStatuses: PostStatus[] = ['published', 'draft', 'archived'];
 
 const copy = {
   zh: {
     platformTitle: '创作平台',
     platformDescription:
       '先选择创作画布。图文视频适合连续图片或视频，长文创作会打开专注的 Markdown 写作台。',
+    workspaceHome: '首页',
+    workspaceNotes: '笔记管理',
+    workspaceAnalytics: '数据看板',
+    dashboardTitle: '创作概览',
+    dashboardDescription: '这里会汇总你自己的发布、草稿和归档情况。',
+    statPublished: '已发布',
+    statDrafts: '草稿',
+    statArchived: '归档',
+    statViews: '浏览',
+    statLikes: '喜欢',
+    statUpdated: '最近更新',
+    dashboardEmpty: '登录后会显示你的创作统计。',
+    notesTitle: '笔记管理',
+    notesDescription: '按状态管理自己的帖子，归档用于替代硬删除。',
+    tabPublished: '已发布',
+    tabDrafts: '草稿',
+    tabArchived: '归档',
+    edit: '编辑',
+    archive: '归档',
+    permissions: '权限设置',
+    noteUntitled: '未命名作品',
+    noteNoExcerpt: '还没有简介。',
+    emptyNotes: '这里暂时没有对应状态的帖子。',
+    archiveSuccess: '帖子已归档。',
+    editPending: '编辑页会接入 /posts/[slug]/edit。',
+    permissionPending: '权限设置等待契约补齐。',
+    analyticsTitle: '数据看板',
+    analyticsPlaceholderTitle: '数据统计稍后接入',
+    analyticsPlaceholderDescription:
+      '这里会展示阅读、收藏、互动趋势和内容表现，当前先保留占位。',
     mediaKicker: 'Media post',
     mediaTitle: '发布图文视频',
     mediaDescription:
@@ -90,6 +134,36 @@ const copy = {
     platformTitle: 'Creation platform',
     platformDescription:
       'Choose the canvas first. Media posts are built around image or video sequencing. Long-form posts open a focused Markdown desk.',
+    workspaceHome: 'Home',
+    workspaceNotes: 'Notes',
+    workspaceAnalytics: 'Analytics',
+    dashboardTitle: 'Creator overview',
+    dashboardDescription: 'A quick view of your published posts, drafts, and archive.',
+    statPublished: 'Published',
+    statDrafts: 'Drafts',
+    statArchived: 'Archived',
+    statViews: 'Views',
+    statLikes: 'Likes',
+    statUpdated: 'Recent',
+    dashboardEmpty: 'Sign in to see your creator stats.',
+    notesTitle: 'Note management',
+    notesDescription: 'Manage your posts by status. Archive replaces hard delete.',
+    tabPublished: 'Published',
+    tabDrafts: 'Drafts',
+    tabArchived: 'Archive',
+    edit: 'Edit',
+    archive: 'Archive',
+    permissions: 'Permissions',
+    noteUntitled: 'Untitled post',
+    noteNoExcerpt: 'No excerpt yet.',
+    emptyNotes: 'No posts in this state yet.',
+    archiveSuccess: 'Post archived.',
+    editPending: 'The edit page will use /posts/[slug]/edit.',
+    permissionPending: 'Permissions are waiting for the contract.',
+    analyticsTitle: 'Analytics',
+    analyticsPlaceholderTitle: 'Analytics coming next',
+    analyticsPlaceholderDescription:
+      'Reading, saves, engagement trends, and content performance will appear here. This is a placeholder for now.',
     mediaKicker: 'Media post',
     mediaTitle: 'Media post',
     mediaDescription:
@@ -112,6 +186,7 @@ const copy = {
 
 type AuthMode = 'sign-in' | 'register';
 type ComposeMode = 'choose' | 'media' | 'text';
+type WorkspaceView = 'home' | 'notes' | 'analytics';
 type UploadedMedia = {
   id: string;
   name: string;
@@ -146,6 +221,8 @@ export function NewPostPage() {
   };
 
   const [composeMode, setComposeMode] = useState<ComposeMode>('choose');
+  const [workspaceView, setWorkspaceView] = useState<WorkspaceView>('home');
+  const [noteStatus, setNoteStatus] = useState<PostStatus>('published');
   const [title, setTitle] = useState('');
   const [excerpt, setExcerpt] = useState('');
   const [content, setContent] = useState('');
@@ -215,9 +292,41 @@ export function NewPostPage() {
     enabled: isSignedIn,
   });
 
+  const myPostsQuery = useQuery({
+    queryKey: ['my-posts', authVersion],
+    queryFn: () => getMyPosts(),
+    enabled: isSignedIn,
+  });
+
   const selectedTags = useMemo(
     () => (tagsQuery.data ?? []).filter((tag) => tagIds.includes(tag.id)),
     [tagIds, tagsQuery.data],
+  );
+  const managedPosts = myPostsQuery.data?.results ?? [];
+  const noteCounts = useMemo(
+    () =>
+      noteStatuses.reduce(
+        (counts, status) => ({
+          ...counts,
+          [status]: managedPosts.filter((post) => post.status === status).length,
+        }),
+        { published: 0, draft: 0, archived: 0 } as Record<PostStatus, number>,
+      ),
+    [managedPosts],
+  );
+  const visibleManagedPosts = useMemo(
+    () => managedPosts.filter((post) => post.status === noteStatus),
+    [managedPosts, noteStatus],
+  );
+  const totalViews = managedPosts.reduce((total, post) => total + post.view_count, 0);
+  const totalLikes = managedPosts.reduce((total, post) => total + post.like_count, 0);
+  const recentlyUpdatedPost = useMemo(
+    () =>
+      [...managedPosts].sort(
+        (first, second) =>
+          new Date(second.updated_at).getTime() - new Date(first.updated_at).getTime(),
+      )[0],
+    [managedPosts],
   );
 
   const activeMedia = galleryMedia[activeMediaIndex] ?? null;
@@ -263,6 +372,7 @@ export function NewPostPage() {
     onSuccess: (_post, status) => {
       setSavedMessage(status === 'published' ? text.published : text.draftSaved);
       queryClient.invalidateQueries({ queryKey: ['posts'] });
+      queryClient.invalidateQueries({ queryKey: ['my-posts'] });
       returnToPlatform();
     },
   });
@@ -289,6 +399,15 @@ export function NewPostPage() {
     },
   });
 
+  const archiveMutation = useMutation({
+    mutationFn: archivePost,
+    onSuccess: () => {
+      setSavedMessage(text.archiveSuccess);
+      queryClient.invalidateQueries({ queryKey: ['my-posts'] });
+      queryClient.invalidateQueries({ queryKey: ['posts'] });
+    },
+  });
+
   const authMutation = useMutation({
     mutationFn: () => {
       const email = authEmail.trim();
@@ -308,6 +427,7 @@ export function NewPostPage() {
       setAuthVersion((version) => version + 1);
       queryClient.invalidateQueries({ queryKey: ['current-user'] });
       queryClient.invalidateQueries({ queryKey: ['generation-history'] });
+      queryClient.invalidateQueries({ queryKey: ['my-posts'] });
     },
   });
 
@@ -408,6 +528,7 @@ export function NewPostPage() {
     setSavedMessage(text.signedOut);
     queryClient.removeQueries({ queryKey: ['current-user'] });
     queryClient.removeQueries({ queryKey: ['generation-history'] });
+    queryClient.removeQueries({ queryKey: ['my-posts'] });
   }
 
   function handleSubmit(status: 'draft' | 'published') {
@@ -1035,15 +1156,474 @@ export function NewPostPage() {
     );
   }
 
+  function renderWorkspaceMenu() {
+    const items: Array<{
+      id: WorkspaceView;
+      label: string;
+      icon: typeof Home;
+    }> = [
+      { id: 'home', label: text.workspaceHome, icon: Home },
+      { id: 'notes', label: text.workspaceNotes, icon: NotebookText },
+      { id: 'analytics', label: text.workspaceAnalytics, icon: BarChart3 },
+    ];
+
+    return (
+      <aside
+        className={cn(
+          'glint-panel h-fit rounded-[8px] p-3',
+          isNight ? 'border-white/12 bg-[#15111f]/72' : '',
+        )}
+      >
+        <nav className="space-y-1">
+          {items.map((item) => {
+            const Icon = item.icon;
+            const active = workspaceView === item.id;
+
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setWorkspaceView(item.id)}
+                className={cn(
+                  'flex h-11 w-full items-center gap-3 rounded-[8px] px-3 text-sm font-medium transition',
+                  active
+                    ? 'bg-[#7d5cc6] text-white shadow-sm'
+                    : isNight
+                      ? 'text-white/72 hover:bg-white/10 hover:text-white'
+                      : 'text-[#625a70] hover:bg-white/76 hover:text-[#493d5b]',
+                )}
+              >
+                <Icon className="h-4 w-4" aria-hidden="true" />
+                {item.label}
+              </button>
+            );
+          })}
+        </nav>
+      </aside>
+    );
+  }
+
+  function renderCreationChoices() {
+    return (
+      <div className="grid grid-cols-2 gap-6">
+        <button
+          type="button"
+          onClick={() => openComposeMode('media')}
+          className={cn(
+            'group min-h-[420px] overflow-hidden rounded-[8px] border text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-[0_24px_50px_rgba(125,92,198,0.18)]',
+            isNight
+              ? 'border-white/12 bg-white/8 hover:border-white/32'
+              : 'border-[#e5ddec] bg-white/70 hover:border-[#bba8d9]',
+          )}
+        >
+          <div className="relative h-56 bg-[#efe8f8]">
+            <div
+              className="absolute inset-0 opacity-95"
+              style={{
+                backgroundImage:
+                  'linear-gradient(135deg, rgba(125,92,198,0.18), rgba(255,255,255,0.16)), url(' +
+                  templateImage +
+                  ')',
+                backgroundPosition: 'center',
+                backgroundSize: 'cover',
+              }}
+            />
+            <span className="absolute bottom-5 left-5 flex h-14 w-14 items-center justify-center rounded-full bg-white/86 text-[#7352bb] shadow-sm">
+              <ImageIcon className="h-7 w-7" aria-hidden="true" />
+            </span>
+          </div>
+          <div className="p-6">
+            <p className="text-sm font-medium uppercase tracking-[0.18em] text-[#9b8ab9]">
+              {text.mediaKicker}
+            </p>
+            <h2
+              className={cn(
+                'mt-2 text-3xl font-semibold',
+                isNight ? 'text-white' : 'text-[#2f2938]',
+              )}
+              style={language === 'zh' ? { fontFamily: brandFont } : undefined}
+            >
+              {text.mediaTitle}
+            </h2>
+            <p
+              className={cn(
+                'mt-3 text-sm leading-6',
+                isNight ? 'text-white/68' : 'text-[#746f7d]',
+              )}
+            >
+              {text.mediaDescription}
+            </p>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => openComposeMode('text')}
+          className={cn(
+            'group min-h-[420px] overflow-hidden rounded-[8px] border text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-[0_24px_50px_rgba(125,92,198,0.18)]',
+            isNight
+              ? 'border-white/12 bg-white/8 hover:border-white/32'
+              : 'border-[#e5ddec] bg-white/70 hover:border-[#bba8d9]',
+          )}
+        >
+          <div className="relative h-56 bg-[#f8f5fb]">
+            <div
+              className="absolute inset-0 opacity-80"
+              style={{
+                backgroundImage:
+                  'linear-gradient(135deg, rgba(255,255,255,0.5), rgba(125,92,198,0.14)), url(' +
+                  templateImage +
+                  ')',
+                backgroundPosition: 'center',
+                backgroundSize: 'cover',
+              }}
+            />
+            <div className="absolute inset-7 rounded-[8px] border border-[#ddd4e7] bg-white/82 p-5 shadow-sm">
+              <div className="mb-4 h-4 w-32 rounded-full bg-[#ded1f7]" />
+              <div className="space-y-3">
+                <div className="h-3 rounded-full bg-[#ece6f4]" />
+                <div className="h-3 w-4/5 rounded-full bg-[#ece6f4]" />
+                <div className="h-3 w-11/12 rounded-full bg-[#ece6f4]" />
+                <div className="h-28 rounded-[8px] bg-[#f1edf6]" />
+              </div>
+            </div>
+            <span className="absolute bottom-5 left-5 flex h-14 w-14 items-center justify-center rounded-full bg-white/86 text-[#7352bb] shadow-sm">
+              <FileText className="h-7 w-7" aria-hidden="true" />
+            </span>
+          </div>
+          <div className="p-6">
+            <p className="text-sm font-medium uppercase tracking-[0.18em] text-[#9b8ab9]">
+              {text.textKicker}
+            </p>
+            <h2
+              className={cn(
+                'mt-2 text-3xl font-semibold',
+                isNight ? 'text-white' : 'text-[#2f2938]',
+              )}
+              style={language === 'zh' ? { fontFamily: brandFont } : undefined}
+            >
+              {text.textTitle}
+            </h2>
+            <p
+              className={cn(
+                'mt-3 text-sm leading-6',
+                isNight ? 'text-white/68' : 'text-[#746f7d]',
+              )}
+            >
+              {text.textDescription}
+            </p>
+          </div>
+        </button>
+      </div>
+    );
+  }
+
+  function renderCreatorDashboard() {
+    const stats = [
+      { label: text.statPublished, value: noteCounts.published, icon: Send },
+      { label: text.statDrafts, value: noteCounts.draft, icon: FileText },
+      { label: text.statArchived, value: noteCounts.archived, icon: Archive },
+      { label: text.statViews, value: totalViews, icon: Eye },
+      { label: text.statLikes, value: totalLikes, icon: Heart },
+      {
+        label: text.statUpdated,
+        value: recentlyUpdatedPost ? formatDate(recentlyUpdatedPost.updated_at) : '-',
+        icon: ShieldCheck,
+      },
+    ];
+
+    return (
+      <section
+        className={cn(
+          'mt-8 rounded-[8px] border p-6',
+          isNight ? 'border-white/12 bg-white/8' : 'border-[#e5ddec] bg-white/58',
+        )}
+      >
+        <div className="flex items-start justify-between gap-5">
+          <div>
+            <h2
+              className={cn(
+                'text-2xl font-semibold',
+                isNight ? 'text-white' : 'text-[#2f2938]',
+              )}
+              style={language === 'zh' ? { fontFamily: brandFont } : undefined}
+            >
+              {text.dashboardTitle}
+            </h2>
+            <p className={cn('mt-2 text-sm', isNight ? 'text-white/68' : 'text-[#746f7d]')}>
+              {text.dashboardDescription}
+            </p>
+          </div>
+          {myPostsQuery.isLoading ? (
+            <Loader2 className="h-5 w-5 animate-spin text-[#7d5cc6]" aria-hidden="true" />
+          ) : null}
+        </div>
+
+        {!isSignedIn ? (
+          <div
+            className={cn(
+              'mt-5 rounded-[8px] border border-dashed p-5 text-sm',
+              isNight
+                ? 'border-white/16 bg-black/12 text-white/62'
+                : 'border-[#d9cdec] bg-white/55 text-[#8a8493]',
+            )}
+          >
+            {text.dashboardEmpty}
+          </div>
+        ) : myPostsQuery.isError ? (
+          <div className="mt-5">
+            <ErrorState
+              title="Creator stats are unavailable"
+              message={getApiErrorMessage(myPostsQuery.error)}
+            />
+          </div>
+        ) : (
+          <div className="mt-5 grid grid-cols-3 gap-3">
+            {stats.map((item) => {
+              const Icon = item.icon;
+              return (
+                <div
+                  key={item.label}
+                  className={cn(
+                    'rounded-[8px] border p-4',
+                    isNight ? 'border-white/12 bg-black/14' : 'border-[#eadff0] bg-white/70',
+                  )}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className={cn('text-sm', isNight ? 'text-white/62' : 'text-[#82788f]')}>
+                      {item.label}
+                    </span>
+                    <Icon className="h-4 w-4 text-[#9b8ab9]" aria-hidden="true" />
+                  </div>
+                  <p
+                    className={cn(
+                      'mt-3 truncate text-2xl font-semibold',
+                      isNight ? 'text-white' : 'text-[#2f2938]',
+                    )}
+                  >
+                    {item.value}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    );
+  }
+
+  function renderManagedPostRow(post: ManagedPost) {
+    const cover = post.cover_image ?? templateImage;
+    const canArchive = post.status !== 'archived';
+
+    return (
+      <article
+        key={post.id}
+        className={cn(
+          'grid grid-cols-[96px_minmax(0,1fr)_auto] items-center gap-4 rounded-[8px] border p-3',
+          isNight ? 'border-white/12 bg-white/8' : 'border-[#e5ddec] bg-white/68',
+        )}
+      >
+        <img
+          src={cover}
+          alt={post.title || text.noteUntitled}
+          className="h-20 w-24 rounded-[8px] object-cover"
+        />
+        <div className="min-w-0">
+          <h3
+            className={cn(
+              'truncate text-base font-semibold',
+              isNight ? 'text-white' : 'text-[#2f2938]',
+            )}
+          >
+            {post.title || text.noteUntitled}
+          </h3>
+          <p className={cn('mt-1 line-clamp-1 text-sm', isNight ? 'text-white/62' : 'text-[#746f7d]')}>
+            {post.excerpt || text.noteNoExcerpt}
+          </p>
+          <div className="mt-3 flex items-center gap-4 text-xs text-[#9b8ab9]">
+            <span>{formatDate(post.updated_at)}</span>
+            <span className="inline-flex items-center gap-1">
+              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+              {post.view_count}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Heart className="h-3.5 w-3.5" aria-hidden="true" />
+              {post.like_count}
+            </span>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSavedMessage(text.editPending)}
+            className="inline-flex h-9 items-center rounded-full border border-[#d7cbe7] bg-white/70 px-3 text-xs font-medium text-[#5d4d76] transition hover:border-[#bba8d9]"
+          >
+            <PencilLine className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+            {text.edit}
+          </button>
+          <button
+            type="button"
+            onClick={() => archiveMutation.mutate(post.slug)}
+            disabled={!canArchive || archiveMutation.isPending}
+            className="inline-flex h-9 items-center rounded-full border border-[#d7cbe7] bg-white/70 px-3 text-xs font-medium text-[#5d4d76] transition hover:border-[#bba8d9] disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            <Archive className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+            {text.archive}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSavedMessage(text.permissionPending)}
+            className="inline-flex h-9 items-center rounded-full border border-[#d7cbe7] bg-white/70 px-3 text-xs font-medium text-[#5d4d76] transition hover:border-[#bba8d9]"
+          >
+            <LockKeyhole className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+            {text.permissions}
+          </button>
+        </div>
+      </article>
+    );
+  }
+
+  function renderNotesManagement() {
+    const tabs = [
+      { status: 'published' as PostStatus, label: text.tabPublished },
+      { status: 'draft' as PostStatus, label: text.tabDrafts },
+      { status: 'archived' as PostStatus, label: text.tabArchived },
+    ];
+
+    return (
+      <section>
+        <div className="flex items-start justify-between gap-5">
+          <div>
+            <h2
+              className={cn(
+                'text-3xl font-semibold',
+                isNight ? 'text-white' : 'text-[#2f2938]',
+              )}
+              style={language === 'zh' ? { fontFamily: brandFont } : undefined}
+            >
+              {text.notesTitle}
+            </h2>
+            <p className={cn('mt-2 text-sm', isNight ? 'text-white/68' : 'text-[#746f7d]')}>
+              {text.notesDescription}
+            </p>
+          </div>
+          {myPostsQuery.isLoading ? (
+            <Loader2 className="h-5 w-5 animate-spin text-[#7d5cc6]" aria-hidden="true" />
+          ) : null}
+        </div>
+
+        <div
+          className={cn(
+            'mt-6 flex gap-2 rounded-[8px] p-1',
+            isNight ? 'bg-black/18' : 'bg-white/62',
+          )}
+        >
+          {tabs.map((tab) => (
+            <button
+              key={tab.status}
+              type="button"
+              onClick={() => setNoteStatus(tab.status)}
+              className={cn(
+                'h-10 rounded-[7px] px-4 text-sm font-medium transition',
+                noteStatus === tab.status
+                  ? 'bg-[#7d5cc6] text-white'
+                  : isNight
+                    ? 'text-white/70 hover:bg-white/10 hover:text-white'
+                    : 'text-[#625a70] hover:bg-white',
+              )}
+            >
+              {tab.label} ({noteCounts[tab.status]})
+            </button>
+          ))}
+        </div>
+
+        {!isSignedIn ? (
+          <div
+            className={cn(
+              'mt-6 rounded-[8px] border border-dashed p-8 text-sm',
+              isNight
+                ? 'border-white/16 bg-black/12 text-white/62'
+                : 'border-[#d9cdec] bg-white/55 text-[#8a8493]',
+            )}
+          >
+            {text.signInRequired}
+          </div>
+        ) : myPostsQuery.isError ? (
+          <div className="mt-6">
+            <ErrorState
+              title="Posts are unavailable"
+              message={getApiErrorMessage(myPostsQuery.error)}
+            />
+          </div>
+        ) : visibleManagedPosts.length ? (
+          <div className="mt-6 space-y-3">
+            {visibleManagedPosts.map(renderManagedPostRow)}
+          </div>
+        ) : (
+          <div
+            className={cn(
+              'mt-6 rounded-[8px] border border-dashed p-8 text-sm',
+              isNight
+                ? 'border-white/16 bg-black/12 text-white/62'
+                : 'border-[#d9cdec] bg-white/55 text-[#8a8493]',
+            )}
+          >
+            {text.emptyNotes}
+          </div>
+        )}
+      </section>
+    );
+  }
+
+  function renderAnalyticsPlaceholder() {
+    return (
+      <section>
+        <h2
+          className={cn(
+            'text-3xl font-semibold',
+            isNight ? 'text-white' : 'text-[#2f2938]',
+          )}
+          style={language === 'zh' ? { fontFamily: brandFont } : undefined}
+        >
+          {text.analyticsTitle}
+        </h2>
+        <div
+          className={cn(
+            'mt-6 flex min-h-[420px] flex-col items-center justify-center rounded-[8px] border border-dashed px-10 text-center',
+            isNight
+              ? 'border-white/18 bg-black/14 text-white/64'
+              : 'border-[#d9cdec] bg-white/55 text-[#8a8493]',
+          )}
+        >
+          <BarChart3 className="mb-5 h-12 w-12 text-[#9b8ab9]" aria-hidden="true" />
+          <h3
+            className={cn(
+              'text-2xl font-semibold',
+              isNight ? 'text-white' : 'text-[#2f2938]',
+            )}
+          >
+            {text.analyticsPlaceholderTitle}
+          </h3>
+          <p className="mt-3 max-w-xl text-sm leading-6">
+            {text.analyticsPlaceholderDescription}
+          </p>
+        </div>
+      </section>
+    );
+  }
+
   if (composeMode === 'choose') {
     return (
       <main
         className={cn(
-          'mx-auto grid min-w-[1024px] max-w-[1600px] grid-cols-[minmax(0,1fr)_380px] gap-8 px-8 py-10',
+          'mx-auto grid min-w-[1024px] max-w-[1740px] grid-cols-[220px_minmax(0,1fr)_340px] gap-7 px-8 py-10',
           isNight ? 'text-white' : '',
         )}
         style={pageStyle}
       >
+        {renderWorkspaceMenu()}
+
         <section
           className={cn(
             'glint-panel overflow-hidden rounded-[8px] p-10',
@@ -1070,122 +1650,36 @@ export function NewPostPage() {
             </p>
           </div>
 
-          <div className="mt-10 grid grid-cols-2 gap-6">
-            <button
-              type="button"
-              onClick={() => openComposeMode('media')}
-              className={cn(
-                'group min-h-[420px] overflow-hidden rounded-[8px] border text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-[0_24px_50px_rgba(125,92,198,0.18)]',
-                isNight
-                  ? 'border-white/12 bg-white/8 hover:border-white/32'
-                  : 'border-[#e5ddec] bg-white/70 hover:border-[#bba8d9]',
-              )}
-            >
-              <div className="relative h-56 bg-[#efe8f8]">
-                <div
-                  className="absolute inset-0 opacity-95"
-                  style={{
-                    backgroundImage:
-                      'linear-gradient(135deg, rgba(125,92,198,0.18), rgba(255,255,255,0.16)), url(' +
-                      templateImage +
-                      ')',
-                    backgroundPosition: 'center',
-                    backgroundSize: 'cover',
-                  }}
-                />
-                <span className="absolute bottom-5 left-5 flex h-14 w-14 items-center justify-center rounded-full bg-white/86 text-[#7352bb] shadow-sm">
-                  <ImageIcon className="h-7 w-7" aria-hidden="true" />
-                </span>
-              </div>
-              <div className="p-6">
-                <p className="text-sm font-medium uppercase tracking-[0.18em] text-[#9b8ab9]">
-                  {text.mediaKicker}
-                </p>
-                <h2
-                  className={cn(
-                    'mt-2 text-3xl font-semibold',
-                    isNight ? 'text-white' : 'text-[#2f2938]',
-                  )}
-                  style={language === 'zh' ? { fontFamily: brandFont } : undefined}
-                >
-                  {text.mediaTitle}
-                </h2>
-                <p
-                  className={cn(
-                    'mt-3 text-sm leading-6',
-                    isNight ? 'text-white/68' : 'text-[#746f7d]',
-                  )}
-                >
-                  {text.mediaDescription}
-                </p>
-              </div>
-            </button>
+          {savedMessage ? (
+            <div className="mt-6 rounded-[8px] border border-[#dcebdc] bg-[#f7fff8] px-4 py-3 text-sm text-[#4f7a58]">
+              {savedMessage}
+            </div>
+          ) : null}
 
-            <button
-              type="button"
-              onClick={() => openComposeMode('text')}
-              className={cn(
-                'group min-h-[420px] overflow-hidden rounded-[8px] border text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-[0_24px_50px_rgba(125,92,198,0.18)]',
-                isNight
-                  ? 'border-white/12 bg-white/8 hover:border-white/32'
-                  : 'border-[#e5ddec] bg-white/70 hover:border-[#bba8d9]',
-              )}
-            >
-              <div className="relative h-56 bg-[#f8f5fb]">
-                <div
-                  className="absolute inset-0 opacity-80"
-                  style={{
-                    backgroundImage:
-                      'linear-gradient(135deg, rgba(255,255,255,0.5), rgba(125,92,198,0.14)), url(' +
-                      templateImage +
-                      ')',
-                    backgroundPosition: 'center',
-                    backgroundSize: 'cover',
-                  }}
-                />
-                <div className="absolute inset-7 rounded-[8px] border border-[#ddd4e7] bg-white/82 p-5 shadow-sm">
-                  <div className="mb-4 h-4 w-32 rounded-full bg-[#ded1f7]" />
-                  <div className="space-y-3">
-                    <div className="h-3 rounded-full bg-[#ece6f4]" />
-                    <div className="h-3 w-4/5 rounded-full bg-[#ece6f4]" />
-                    <div className="h-3 w-11/12 rounded-full bg-[#ece6f4]" />
-                    <div className="h-28 rounded-[8px] bg-[#f1edf6]" />
-                  </div>
-                </div>
-                <span className="absolute bottom-5 left-5 flex h-14 w-14 items-center justify-center rounded-full bg-white/86 text-[#7352bb] shadow-sm">
-                  <FileText className="h-7 w-7" aria-hidden="true" />
-                </span>
-              </div>
-              <div className="p-6">
-                <p className="text-sm font-medium uppercase tracking-[0.18em] text-[#9b8ab9]">
-                  {text.textKicker}
-                </p>
-                <h2
-                  className={cn(
-                    'mt-2 text-3xl font-semibold',
-                    isNight ? 'text-white' : 'text-[#2f2938]',
-                  )}
-                  style={language === 'zh' ? { fontFamily: brandFont } : undefined}
-                >
-                  {text.textTitle}
-                </h2>
-                <p
-                  className={cn(
-                    'mt-3 text-sm leading-6',
-                    isNight ? 'text-white/68' : 'text-[#746f7d]',
-                  )}
-                >
-                  {text.textDescription}
-                </p>
-              </div>
-            </button>
+          {archiveMutation.isError ? (
+            <div className="mt-6">
+              <ErrorState
+                title="Post could not be archived"
+                message={getApiErrorMessage(archiveMutation.error)}
+              />
+            </div>
+          ) : null}
+
+          <div className="mt-10">
+            {workspaceView === 'home' ? (
+              <>
+                {renderCreationChoices()}
+                {renderCreatorDashboard()}
+              </>
+            ) : workspaceView === 'notes' ? (
+              renderNotesManagement()
+            ) : (
+              renderAnalyticsPlaceholder()
+            )}
           </div>
         </section>
 
-        <aside className="space-y-5">
-          {renderAccountPanel()}
-          {renderAssistPanel()}
-        </aside>
+        <aside className="space-y-5">{renderAccountPanel()}</aside>
       </main>
     );
   }
