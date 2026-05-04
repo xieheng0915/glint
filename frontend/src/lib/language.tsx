@@ -20,7 +20,7 @@ export type TemplateOption = {
 };
 
 export const brandFont =
-  '"Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", "Kaiti SC", "STKaiti", "KaiTi", serif';
+  '"Songti SC", "STSong", "SimSun", "宋体", serif';
 export const chineseBrandFont =
   '"Liu Jian Mao Cao", "Ma Shan Zheng", "STKaiti", "KaiTi", "Kaiti SC", cursive';
 export const englishBrandFont = '"Dancing Script", "Great Vibes", cursive';
