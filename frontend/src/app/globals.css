@@ -45,6 +45,10 @@ body[data-glint-language="zh"] {
     "Ma Shan Zheng", "STKaiti", "KaiTi", "Kaiti SC", "Songti SC", serif;
 }
 
+body[data-glint-language="en"] {
+  font-family: "Pacifico", "Dancing Script", "Segoe UI", cursive;
+}
+
 a {
   color: inherit;
   text-decoration: none;
