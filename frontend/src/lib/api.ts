@@ -11,9 +11,12 @@ export type CursorPage<T> = {
 };
 
 export type ApiError = {
-  code: string;
-  message: string;
+  code?: string;
+  message?: string;
+  detail?: string;
   field_errors?: Record<string, string[]>;
+  non_field_errors?: string[];
+  [key: string]: unknown;
 };
 
 export type AuthorMini = {
@@ -272,9 +275,59 @@ api.interceptors.response.use(
   },
 );
 
+function formatErrorValue(label: string, value: unknown) {
+  if (Array.isArray(value)) {
+    return value.map((item) => `${label}: ${String(item)}`);
+  }
+
+  if (typeof value === 'string') {
+    return [`${label}: ${value}`];
+  }
+
+  return [];
+}
+
 export function getApiErrorMessage(error: unknown, fallback = 'Something went wrong.') {
-  if (axios.isAxiosError<ApiError>(error)) {
-    return error.response?.data?.message ?? error.message ?? fallback;
+  if (axios.isAxiosError(error)) {
+    const data = error.response?.data;
+
+    if (typeof data === 'string') {
+      return data;
+    }
+
+    if (data && typeof data === 'object' && !Array.isArray(data)) {
+      const payload = data as Record<string, unknown>;
+      const directMessage = payload.message ?? payload.detail ?? payload.error;
+
+      if (typeof directMessage === 'string') {
+        return directMessage;
+      }
+
+      const fieldErrors = payload.field_errors;
+      if (
+        fieldErrors &&
+        typeof fieldErrors === 'object' &&
+        !Array.isArray(fieldErrors)
+      ) {
+        const messages = Object.entries(fieldErrors).flatMap(([field, value]) =>
+          formatErrorValue(field, value),
+        );
+        if (messages.length) return messages.join(' ');
+      }
+
+      const messages = Object.entries(payload).flatMap(([field, value]) => {
+        if (['code', 'message', 'detail', 'error', 'field_errors'].includes(field)) {
+          return [];
+        }
+        return formatErrorValue(field, value);
+      });
+
+      if (messages.length) {
+        return messages.join(' ');
+      }
+    }
+
+    return error.message ?? fallback;
   }
 
   if (error instanceof Error) {

@@ -101,13 +101,15 @@ export function NewPostPage() {
     retry: false,
   });
   const isSignedIn = Boolean(currentUserQuery.data);
+  const isCheckingAuth = hasToken && currentUserQuery.isLoading;
 
   useEffect(() => {
     if (currentUserQuery.isError) {
       clearAuthTokens();
       setHasToken(false);
+      queryClient.removeQueries({ queryKey: ['current-user'] });
     }
-  }, [currentUserQuery.isError]);
+  }, [currentUserQuery.isError, queryClient]);
 
   const historyQuery = useQuery({
     queryKey: ['generation-history'],
@@ -230,7 +232,20 @@ export function NewPostPage() {
 
   function submitAuth(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setSavedMessage(null);
     authMutation.mutate();
+  }
+
+  function resetAuthFeedback() {
+    if (authMutation.isError || authMutation.isSuccess) {
+      authMutation.reset();
+    }
+  }
+
+  function changeAuthMode(mode: AuthMode) {
+    resetAuthFeedback();
+    setSavedMessage(null);
+    setAuthMode(mode);
   }
 
   function signOut() {
@@ -534,6 +549,15 @@ export function NewPostPage() {
                 Sign out
               </button>
             </div>
+          ) : isCheckingAuth ? (
+            <div className="rounded-[8px] border border-[#dcebdc] bg-[#f7fff8] p-4">
+              <p className="text-sm font-medium text-[#4f7a58]">
+                {authMutation.isSuccess && authMode === 'register'
+                  ? 'Account created.'
+                  : 'Signed in.'}
+              </p>
+              <p className="mt-1 text-xs text-[#6f8a75]">Checking session...</p>
+            </div>
           ) : (
             <form onSubmit={submitAuth} className="space-y-3">
               <div className="grid grid-cols-2 gap-2 rounded-[8px] bg-white/55 p-1">
@@ -541,7 +565,7 @@ export function NewPostPage() {
                   <button
                     key={mode}
                     type="button"
-                    onClick={() => setAuthMode(mode)}
+                    onClick={() => changeAuthMode(mode)}
                     className={cn(
                       'h-9 rounded-[7px] text-xs font-medium transition',
                       authMode === mode
@@ -557,7 +581,10 @@ export function NewPostPage() {
               <input
                 type="email"
                 value={authEmail}
-                onChange={(event) => setAuthEmail(event.target.value)}
+                onChange={(event) => {
+                  resetAuthFeedback();
+                  setAuthEmail(event.target.value);
+                }}
                 className="h-10 w-full rounded-[8px] border border-[#ddd4e7] bg-white/76 px-3 text-sm outline-none focus:border-[#a88bd1]"
                 placeholder="Email"
                 autoComplete="email"
@@ -567,7 +594,10 @@ export function NewPostPage() {
               {authMode === 'register' ? (
                 <input
                   value={authUsername}
-                  onChange={(event) => setAuthUsername(event.target.value)}
+                  onChange={(event) => {
+                    resetAuthFeedback();
+                    setAuthUsername(event.target.value);
+                  }}
                   className="h-10 w-full rounded-[8px] border border-[#ddd4e7] bg-white/76 px-3 text-sm outline-none focus:border-[#a88bd1]"
                   placeholder="Username"
                   autoComplete="username"
@@ -578,14 +608,23 @@ export function NewPostPage() {
               <input
                 type="password"
                 value={authPassword}
-                onChange={(event) => setAuthPassword(event.target.value)}
+                onChange={(event) => {
+                  resetAuthFeedback();
+                  setAuthPassword(event.target.value);
+                }}
                 className="h-10 w-full rounded-[8px] border border-[#ddd4e7] bg-white/76 px-3 text-sm outline-none focus:border-[#a88bd1]"
                 placeholder="Password"
                 autoComplete={
                   authMode === 'sign-in' ? 'current-password' : 'new-password'
                 }
+                minLength={authMode === 'register' ? 10 : undefined}
                 required
               />
+              {authMode === 'register' ? (
+                <p className="text-xs leading-5 text-[#8a8493]">
+                  Use at least 10 characters. Avoid common or numeric-only passwords.
+                </p>
+              ) : null}
 
               <button
                 type="submit"
