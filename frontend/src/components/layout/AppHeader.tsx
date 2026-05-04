@@ -11,9 +11,10 @@ import {
 import Link from 'next/link';
 import { Avatar } from '@/components/ui/Avatar';
 import { useLanguage, type Language } from '@/lib/language';
+import { cn } from '@/lib/utils';
 
 const navItems = {
-  zh: ['for you', 'following', '旅行', '手帐', '摄影', '插画', '生活', '灵感', '咖啡', '花园'],
+  zh: ['推荐', '关注', '旅行', '手帐', '摄影', '插画', '生活', '灵感', '咖啡', '花园'],
   en: ['for you', 'following', 'travel', 'journal', 'photo', 'sketch', 'life'],
 };
 
@@ -34,6 +35,9 @@ const headerCopy = {
   },
 };
 
+const brandFont =
+  '"Ma Shan Zheng", "STKaiti", "KaiTi", "Kaiti SC", "Songti SC", serif';
+
 export function AppHeader() {
   const { language, setLanguage } = useLanguage();
   const copy = headerCopy[language];
@@ -41,7 +45,7 @@ export function AppHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#e7e0ef] bg-white/76 backdrop-blur-2xl">
-      <div className="mx-auto flex h-20 min-w-[1024px] max-w-[1840px] items-center gap-5 px-8">
+      <div className="mx-auto flex h-20 min-w-[1024px] max-w-[1840px] items-center gap-4 px-8">
         <button
           className="flex h-12 w-12 items-center justify-center rounded-[8px] bg-[#f0ecf7] text-[#30283a] shadow-sm transition hover:bg-[#e8e0f3]"
           type="button"
@@ -50,11 +54,21 @@ export function AppHeader() {
           <Menu className="h-6 w-6" aria-hidden="true" />
         </button>
 
-        <Link href="/" className="mr-4 flex items-center gap-3">
+        <Link href="/" className="mr-2 flex items-center gap-3">
           <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#ede6fa] text-[#7653be]">
             <Sparkles className="h-5 w-5" aria-hidden="true" />
           </span>
-          <span className="text-3xl font-semibold tracking-normal text-[#514164]">
+          <span
+            className="whitespace-nowrap text-[30px] font-semibold tracking-normal text-[#514164]"
+            style={
+              language === 'zh'
+                ? {
+                    fontFamily: brandFont,
+                    textShadow: '0 6px 18px rgba(125, 92, 198, 0.18)',
+                  }
+                : undefined
+            }
+          >
             {copy.brand}
           </span>
         </Link>
@@ -67,7 +81,7 @@ export function AppHeader() {
           <SlidersHorizontal className="h-5 w-5" aria-hidden="true" />
         </button>
 
-        <label className="flex h-11 w-[300px] items-center gap-3 rounded-full border border-[#ddd4e7] bg-white/74 px-4 text-sm text-[#8b8494]">
+        <label className="flex h-11 w-[270px] items-center gap-3 rounded-full border border-[#ddd4e7] bg-white/74 px-4 text-sm text-[#8b8494]">
           <Search className="h-5 w-5 shrink-0" aria-hidden="true" />
           <input
             className="w-full bg-transparent outline-none placeholder:text-[#aaa2b5]"
@@ -76,16 +90,18 @@ export function AppHeader() {
           />
         </label>
 
-        <nav className="flex flex-1 items-center justify-center gap-2">
+        <nav className="flex flex-1 items-center justify-center gap-1.5 overflow-hidden">
           {items.map((item, index) => (
             <button
               key={item}
               type="button"
-              className={
+              className={cn(
+                'h-11 whitespace-nowrap rounded-full font-medium',
+                language === 'zh' ? 'px-4 text-[13px]' : 'px-5 text-sm',
                 index === 0
-                  ? 'h-11 rounded-full bg-[#ded1f7] px-6 text-sm font-medium text-[#4e347f] shadow-sm'
-                  : 'h-11 rounded-full border border-[#ddd4e7] bg-white/70 px-5 text-sm text-[#5f596a] transition hover:border-[#c6b8de] hover:text-[#4e347f]'
-              }
+                  ? 'bg-[#ded1f7] text-[#4e347f] shadow-sm'
+                  : 'border border-[#ddd4e7] bg-white/70 text-[#5f596a] transition hover:border-[#c6b8de] hover:text-[#4e347f]',
+              )}
             >
               {item}
             </button>
