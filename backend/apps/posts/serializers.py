@@ -117,6 +117,42 @@ class DraftPostSerializer(serializers.ModelSerializer):
         return get_post_cover_url(obj, self.context.get('request'))
 
 
+class ManagedPostSerializer(serializers.ModelSerializer):
+    category = CategorySerializer(read_only=True)
+    tags = TagSerializer(many=True, read_only=True)
+    cover_image = serializers.SerializerMethodField()
+    cover_media_id = serializers.UUIDField(
+        source='cover_media.id',
+        read_only=True,
+        allow_null=True,
+    )
+
+    class Meta:
+        model = Post
+        fields = [
+            'id',
+            'slug',
+            'title',
+            'content',
+            'excerpt',
+            'cover_image',
+            'cover_media_id',
+            'cover_aspect_ratio',
+            'category',
+            'tags',
+            'status',
+            'view_count',
+            'like_count',
+            'autosaved_at',
+            'created_at',
+            'updated_at',
+            'published_at',
+        ]
+
+    def get_cover_image(self, obj):
+        return get_post_cover_url(obj, self.context.get('request'))
+
+
 class PostWriteSerializer(serializers.ModelSerializer):
     cover_media_id = serializers.PrimaryKeyRelatedField(
         source='cover_media',

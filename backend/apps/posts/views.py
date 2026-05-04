@@ -19,6 +19,7 @@ from .serializers import (
     CommentCreateSerializer,
     CommentSerializer,
     DraftPostSerializer,
+    ManagedPostSerializer,
     PostDetailSerializer,
     PostListSerializer,
     PostWriteSerializer,
@@ -219,6 +220,23 @@ class MyDraftsView(generics.ListAPIView):
             .select_related('author', 'category', 'cover_media')
             .prefetch_related('tags')
         )
+
+
+class MyPostsView(generics.ListAPIView):
+    serializer_class = ManagedPostSerializer
+    permission_classes = [IsPublicUser]
+    pagination_class = DraftCursorPagination
+
+    def get_queryset(self):
+        queryset = (
+            Post.objects.filter(author=self.request.user)
+            .select_related('author', 'category', 'cover_media')
+            .prefetch_related('tags')
+        )
+        requested_status = self.request.query_params.get('status')
+        if requested_status in {'published', 'draft', 'archived'}:
+            queryset = queryset.filter(status=requested_status)
+        return queryset
 
 
 class CommentCursorPagination(CursorPagination):

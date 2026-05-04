@@ -173,6 +173,12 @@ type DraftPost = {
   updated_at: ISODateTime;
 };
 
+type ManagedPost = DraftPost & {
+  view_count: number;
+  like_count: number;
+  published_at: ISODateTime | null;
+};
+
 type PublishPostRequest = {
   id: UUID;
 };
@@ -189,6 +195,7 @@ Target endpoints:
 | `POST` | `/api/v1/posts/{slug}/publish/` | Author | Publish draft |
 | `POST` | `/api/v1/posts/{slug}/archive/` | Author | Archive post |
 | `POST` | `/api/v1/posts/{slug}/like/` | Yes | Toggle like |
+| `GET` | `/api/v1/me/posts/` | Yes | Current user's posts, optionally filtered by `status` |
 | `GET` | `/api/v1/me/drafts/` | Yes | Current user's drafts |
 
 Decisions:
@@ -532,7 +539,31 @@ type DraftsPageData = {
 
 Uses:
 
+- `GET /api/v1/me/posts/?status=draft`
 - `GET /api/v1/me/drafts/`
+
+### Creator Workspace
+
+Route: `/posts/new`
+
+Primary data:
+
+```ts
+type CreatorWorkspaceData = {
+  me: CurrentUser | null;
+  posts: CursorPage<ManagedPost>;
+  categories: Category[];
+  tags: Tag[];
+};
+```
+
+Uses:
+
+- `GET /api/v1/me/posts/`
+- `POST /api/v1/posts/`
+- `POST /api/v1/posts/{slug}/archive/`
+- `GET /api/v1/categories/`
+- `GET /api/v1/tags/`
 
 ### Profile Settings
 
