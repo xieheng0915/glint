@@ -29,6 +29,7 @@ import {
   deleteGeneration,
   generateContent,
   getApiErrorMessage,
+  getBestMediaUrl,
   getCategories,
   getCurrentUser,
   getGenerationHistory,
@@ -55,6 +56,15 @@ const generationModes: GenerateContentMode[] = [
 
 const tones: GenerateContentTone[] = ['neutral', 'professional', 'casual', 'playful'];
 type AuthMode = 'sign-in' | 'register';
+type UploadedImage = {
+  id: string;
+  name: string;
+  previewUrl: string;
+  remoteUrl: string | null;
+  media: MediaAsset | null;
+  status: 'uploading' | 'ready' | 'failed';
+  error?: string;
+};
 
 export function NewPostPage() {
   const router = useRouter();
@@ -67,6 +77,7 @@ export function NewPostPage() {
   const [tagIds, setTagIds] = useState<number[]>([]);
   const [coverMediaId, setCoverMediaId] = useState<string | null>(null);
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
+  const [galleryImages, setGalleryImages] = useState<UploadedImage[]>([]);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const [generationPrompt, setGenerationPrompt] = useState('');
   const [generationMode, setGenerationMode] = useState<GenerateContentMode>('outline');
@@ -126,12 +137,9 @@ export function NewPostPage() {
     mutationFn: uploadMediaFile,
     onSuccess: (media: MediaAsset) => {
       setCoverMediaId(media.id);
-      const nextPreview =
-        media.variants?.thumbnail ??
-        media.variants?.thumbnail_200 ??
-        media.original_url;
+      const nextPreview = getBestMediaUrl(media);
       setCoverPreview((current) =>
-        nextPreview.startsWith('http') || nextPreview.startsWith('/')
+        nextPreview && (nextPreview.startsWith('http') || nextPreview.startsWith('/'))
           ? nextPreview
           : current,
       );
@@ -224,6 +232,69 @@ export function NewPostPage() {
     }
 
     setContent((current) => (current ? `${current}\n\n${text}` : text));
+  }
+
+  function markdownAltText(filename: string) {
+    return filename
+      .replace(/\.[^.]+$/, '')
+      .replace(/[[\]]/g, '')
+      .trim() || 'uploaded image';
+  }
+
+  function appendImageMarkdown(name: string, url: string) {
+    const markdown = `![${markdownAltText(name)}](${url})`;
+    setContent((current) => (current ? `${current}\n\n${markdown}` : markdown));
+  }
+
+  function updateGalleryImage(id: string, patch: Partial<UploadedImage>) {
+    setGalleryImages((items) =>
+      items.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+    );
+  }
+
+  async function uploadGalleryImages(files: FileList | null) {
+    if (!files?.length) return;
+
+    const selectedFiles = Array.from(files).filter((file) =>
+      file.type.startsWith('image/'),
+    );
+    const queuedItems = selectedFiles.map((file, index) => ({
+      id: `${Date.now()}-${index}-${file.name}`,
+      file,
+      previewUrl: URL.createObjectURL(file),
+    }));
+
+    setGalleryImages((items) => [
+      ...queuedItems.map(({ id, file, previewUrl }) => ({
+        id,
+        name: file.name,
+        previewUrl,
+        remoteUrl: null,
+        media: null,
+        status: 'uploading' as const,
+      })),
+      ...items,
+    ]);
+
+    for (const item of queuedItems) {
+      try {
+        const media = await uploadMediaFile(item.file);
+        const remoteUrl = getBestMediaUrl(media);
+        updateGalleryImage(item.id, {
+          media,
+          remoteUrl,
+          status: 'ready',
+        });
+        if (remoteUrl) {
+          appendImageMarkdown(item.file.name, remoteUrl);
+        }
+      } catch (error) {
+        updateGalleryImage(item.id, {
+          status: 'failed',
+          error: getApiErrorMessage(error),
+        });
+      }
+    }
   }
 
   function canSubmit() {
@@ -415,7 +486,7 @@ export function NewPostPage() {
                   )}
                   <input
                     type="file"
-                    accept="image/*,video/*"
+                    accept="image/*"
                     className="absolute inset-0 cursor-pointer opacity-0"
                     onChange={(event) => {
                       const file = event.target.files?.[0];
@@ -423,6 +494,7 @@ export function NewPostPage() {
                         setCoverPreview(URL.createObjectURL(file));
                         uploadMutation.mutate(file);
                       }
+                      event.currentTarget.value = '';
                     }}
                     disabled={!isSignedIn || uploadMutation.isPending}
                     aria-label="Upload cover"
@@ -445,6 +517,97 @@ export function NewPostPage() {
                   </p>
                 ) : null}
               </label>
+
+              <div>
+                <div className="mb-2 flex items-center justify-between gap-3">
+                  <span className="text-sm font-medium text-[#514164]">
+                    Content images
+                  </span>
+                  {galleryImages.length ? (
+                    <span className="text-xs text-[#8a8493]">
+                      {galleryImages.length} uploaded
+                    </span>
+                  ) : null}
+                </div>
+                <div className="relative rounded-[8px] border border-dashed border-[#cdbde3] bg-white/60 p-4">
+                  <div className="flex items-center gap-3 text-sm text-[#8a8493]">
+                    <UploadCloud className="h-5 w-5 text-[#7d5cc6]" aria-hidden="true" />
+                    <span>Upload images into Markdown</span>
+                  </div>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    className="absolute inset-0 cursor-pointer opacity-0"
+                    onChange={(event) => {
+                      uploadGalleryImages(event.currentTarget.files);
+                      event.currentTarget.value = '';
+                    }}
+                    disabled={!isSignedIn}
+                    aria-label="Upload content images"
+                  />
+                </div>
+
+                {galleryImages.length ? (
+                  <div className="mt-3 grid grid-cols-2 gap-3">
+                    {galleryImages.map((item) => (
+                      <div
+                        key={item.id}
+                        className="overflow-hidden rounded-[8px] border border-[#e4dbee] bg-white/70"
+                      >
+                        <div className="relative h-24 bg-[#f3eef8]">
+                          <img
+                            src={item.previewUrl}
+                            alt={item.name}
+                            className="h-full w-full object-cover"
+                          />
+                          {item.status === 'uploading' ? (
+                            <span className="absolute inset-0 flex items-center justify-center bg-white/65 text-[#7352bb]">
+                              <Loader2
+                                className="h-5 w-5 animate-spin"
+                                aria-hidden="true"
+                              />
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="space-y-2 p-2">
+                          <p className="truncate text-xs text-[#514b5a]">
+                            {item.name}
+                          </p>
+                          {item.status === 'failed' ? (
+                            <p className="text-xs leading-5 text-[#a45568]">
+                              {item.error}
+                            </p>
+                          ) : null}
+                          {item.status === 'ready' && item.remoteUrl ? (
+                            <div className="flex gap-2">
+                              <button
+                                type="button"
+                                onClick={() => appendImageMarkdown(item.name, item.remoteUrl!)}
+                                className="h-8 rounded-full border border-[#d7cbe7] px-3 text-xs font-medium text-[#7352bb] transition hover:bg-[#eee7f8]"
+                              >
+                                Insert
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (!item.media) return;
+                                  setCoverMediaId(item.media.id);
+                                  setCoverPreview(item.remoteUrl);
+                                  setSavedMessage('Cover selected.');
+                                }}
+                                className="h-8 rounded-full border border-[#d7cbe7] px-3 text-xs font-medium text-[#5d4d76] transition hover:bg-white"
+                              >
+                                Cover
+                              </button>
+                            </div>
+                          ) : null}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
 
               <label className="block">
                 <span className="mb-2 block text-sm font-medium text-[#514164]">
