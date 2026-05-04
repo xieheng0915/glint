@@ -22,6 +22,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { PostGrid } from '@/components/posts/PostGrid';
+import { Avatar } from '@/components/ui/Avatar';
 import { ErrorState } from '@/components/ui/StatusState';
 import {
   clearAuthTokens,
@@ -72,6 +73,8 @@ const copy = {
     createAccount: '创建账号',
     passwordHelp: '至少 10 个字符，避免常见密码或纯数字密码。',
     settings: '设置',
+    me: '我',
+    profile: '个人资料',
     template: '模板',
     mode: '模式',
     night: '夜光',
@@ -109,6 +112,8 @@ const copy = {
     createAccount: 'Create account',
     passwordHelp: 'Use at least 10 characters. Avoid common or numeric-only passwords.',
     settings: 'Settings',
+    me: 'me',
+    profile: 'Profile',
     template: 'Templates',
     mode: 'Mode',
     night: 'Night',
@@ -325,6 +330,26 @@ export function HomePage() {
           })}
         </nav>
 
+        {currentUserQuery.data ? (
+          <button
+            type="button"
+            onClick={() => router.push('/me')}
+            className={cn(
+              'mt-5 flex h-12 w-full items-center gap-3 rounded-[8px] border px-3 text-sm font-medium transition',
+              isNight
+                ? 'border-white/12 bg-white/8 text-white hover:border-white/30 hover:bg-white/12'
+                : 'border-[#dfd5ea] bg-white/64 text-[#514164] hover:border-[#c6b8de] hover:bg-white',
+            )}
+          >
+            <Avatar
+              alt={currentUserQuery.data.username}
+              src={currentUserQuery.data.avatar}
+              size="sm"
+            />
+            <span>{text.me}</span>
+          </button>
+        ) : null}
+
         <div className="absolute bottom-5 left-5 right-5">
           {settingsOpen ? (
             <div
@@ -339,10 +364,25 @@ export function HomePage() {
                 type="button"
                 onClick={() => {
                   setSettingsOpen(false);
-                  router.push('/templates');
+                  router.push('/settings/profile');
                 }}
                 className={cn(
                   'flex h-11 w-full items-center justify-between rounded-[8px] px-3 text-sm transition',
+                  isNight
+                    ? 'text-white/82 hover:bg-white/10'
+                    : 'text-[#5f596a] hover:bg-[#f3eef8]',
+                )}
+              >
+                <span>{text.profile}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSettingsOpen(false);
+                  router.push('/templates');
+                }}
+                className={cn(
+                  'mt-1 flex h-11 w-full items-center justify-between rounded-[8px] px-3 text-sm transition',
                   isNight
                     ? 'text-white/82 hover:bg-white/10'
                     : 'text-[#5f596a] hover:bg-[#f3eef8]',
