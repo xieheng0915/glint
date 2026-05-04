@@ -120,6 +120,12 @@ export type DraftPost = {
   updated_at: ISODateTime;
 };
 
+export type ManagedPost = DraftPost & {
+  view_count: number;
+  like_count: number;
+  published_at: ISODateTime | null;
+};
+
 export type Comment = {
   id: UUID;
   content: string;
@@ -392,6 +398,13 @@ export async function getCurrentUser() {
   return data;
 }
 
+export async function getMyPosts(status?: PostStatus) {
+  const { data } = await api.get<CursorPage<ManagedPost>>('/api/v1/me/posts/', {
+    params: status ? { status } : undefined,
+  });
+  return data;
+}
+
 export async function togglePostLike(slug: string) {
   const { data } = await api.post<unknown>(`/api/v1/posts/${slug}/like/`);
   return data;
@@ -407,6 +420,11 @@ export async function createComment(slug: string, payload: CreateCommentRequest)
 
 export async function createPost(payload: CreatePostRequest) {
   const { data } = await api.post<DraftPost | PostDetail>('/api/v1/posts/', payload);
+  return data;
+}
+
+export async function archivePost(slug: string) {
+  const { data } = await api.post<PostDetail>(`/api/v1/posts/${slug}/archive/`);
   return data;
 }
 
