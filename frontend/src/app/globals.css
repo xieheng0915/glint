@@ -41,9 +41,7 @@ body[data-glint-theme="night"] {
 }
 
 body[data-glint-language="zh"] {
-  font-family:
-    "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", "Kaiti SC",
-    "STKaiti", "KaiTi", serif;
+  font-family: "Songti SC", "STSong", "SimSun", "宋体", serif;
 }
 
 body[data-glint-language="en"] {
