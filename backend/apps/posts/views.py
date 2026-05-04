@@ -123,7 +123,8 @@ class PostViewSet(viewsets.ModelViewSet):
 
         headers = self.get_success_headers(serializer.data)
         response = serialize_post_for_status(post, request, status.HTTP_201_CREATED)
-        response.headers.update(headers)
+        for key, value in headers.items():
+            response[key] = value
         return response
 
     def partial_update(self, request, *args, **kwargs):
