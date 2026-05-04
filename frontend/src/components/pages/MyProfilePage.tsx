@@ -1,6 +1,6 @@
 'use client';
 
-import { Bookmark, Heart, Loader2, Users } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -215,33 +215,26 @@ export function MyProfilePage() {
                 </div>
               </div>
 
-              <div className="mt-7 grid grid-cols-3 gap-3">
+              <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2">
                 {[
-                  { label: text.likes, value: totalLikes, icon: Heart },
-                  { label: text.followers, value: currentUser.follower_count, icon: Users },
-                  { label: text.saved, value: savedTotal, icon: Bookmark },
-                ].map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <div
-                      key={item.label}
+                  { label: text.likes, value: totalLikes },
+                  { label: text.followers, value: currentUser.follower_count },
+                  { label: text.saved, value: savedTotal },
+                ].map((item) => (
+                  <div key={item.label} className="inline-flex items-baseline gap-1.5">
+                    <span
                       className={cn(
-                        'rounded-[8px] border p-4',
-                        isNight ? 'border-white/12 bg-white/8' : 'border-[#e5ddec] bg-white/62',
+                        'text-lg font-semibold',
+                        isNight ? 'text-white' : 'text-[#2f2938]',
                       )}
                     >
-                      <div className="flex items-center justify-between text-sm">
-                        <span className={isNight ? 'text-white/64' : 'text-[#82788f]'}>
-                          {item.label}
-                        </span>
-                        <Icon className="h-4 w-4 text-[#9b8ab9]" aria-hidden="true" />
-                      </div>
-                      <p className={cn('mt-3 text-3xl font-semibold', isNight ? 'text-white' : 'text-[#2f2938]')}>
-                        {compactNumber(item.value)}
-                      </p>
-                    </div>
-                  );
-                })}
+                      {compactNumber(item.value)}
+                    </span>
+                    <span className={cn('text-sm', isNight ? 'text-white/62' : 'text-[#746f7d]')}>
+                      {item.label}
+                    </span>
+                  </div>
+                ))}
               </div>
             </section>
 

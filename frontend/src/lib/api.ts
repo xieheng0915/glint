@@ -403,7 +403,7 @@ export async function getCurrentUser() {
   return data;
 }
 
-export async function updateProfile(payload: UpdateProfileRequest) {
+export async function updateProfile(payload: UpdateProfileRequest | FormData) {
   const { data } = await api.patch<CurrentUser>('/api/v1/me/profile/', payload);
   return data;
 }
