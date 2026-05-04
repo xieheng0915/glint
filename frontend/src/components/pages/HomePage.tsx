@@ -4,10 +4,10 @@ import {
   Bookmark,
   Clock,
   Compass,
+  Feather,
   Home,
-  Layers,
   Loader2,
-  Plus,
+  Menu,
   Search,
   SlidersHorizontal,
   Users,
@@ -27,11 +27,9 @@ import {
   clearAuthTokens,
   cursorFromUrl,
   getApiErrorMessage,
-  getCategories,
   getCurrentUser,
   getPosts,
   getStoredAccessToken,
-  getTags,
   loginUser,
   registerUser,
 } from '@/lib/api';
@@ -46,22 +44,18 @@ const copy = {
     filter: '筛选',
     primaryNav: [
       { label: '首页', icon: Home },
+      { label: '发布', icon: Feather },
       { label: '发现', icon: Compass },
       { label: '关注', icon: Users },
       { label: '收藏', icon: Bookmark },
       { label: '稍后阅读', icon: Bookmark },
       { label: '最近浏览', icon: Clock },
     ],
-    categories: '分类',
-    tags: '标签',
-    noCategories: '暂无分类。',
-    noTags: '暂无标签。',
     feedKicker: '首页',
     feedTitle: '最新灵感流',
     feedDescription: '收集旅行、手帐、摄影、插画和生活里的闪光瞬间。',
     loading: '正在加载已发布内容',
     loadMore: '加载更多',
-    start: '开始新创作',
     authTitle: '登录后开始创作',
     authDescription: '注册或登录你的账号，然后继续进入创作页面。',
     email: '邮箱',
@@ -69,30 +63,33 @@ const copy = {
     password: '密码',
     register: '注册',
     signIn: '登录',
+    signOut: '退出登录',
     createAccount: '创建账号',
     passwordHelp: '至少 10 个字符，避免常见密码或纯数字密码。',
+    settings: '设置',
+    mode: '模式',
+    modeValue: '中文',
+    accountAuthTitle: '登录账号',
+    accountAuthDescription: '登录后可以发布内容，也能保存你的创作记录。',
+    checking: '检查中',
   },
   en: {
     search: 'Search inspiration, posts, users',
     filter: 'Filter',
     primaryNav: [
       { label: 'Home', icon: Home },
+      { label: 'Create', icon: Feather },
       { label: 'Discover', icon: Compass },
       { label: 'Following', icon: Users },
       { label: 'Saved', icon: Bookmark },
       { label: 'Later', icon: Clock },
     ],
-    categories: 'Categories',
-    tags: 'Tags',
-    noCategories: 'No categories yet.',
-    noTags: 'No tags yet.',
     feedKicker: 'Home feed',
     feedTitle: 'Fresh glints from the community',
     feedDescription:
       'A quiet feed for field notes, essays, sketches, photographs, and small useful sparks.',
     loading: 'Loading published posts',
     loadMore: 'Load more',
-    start: 'Start a new post',
     authTitle: 'Sign in to start creating',
     authDescription: 'Create or sign in to your account, then continue to the composer.',
     email: 'Email',
@@ -100,20 +97,27 @@ const copy = {
     password: 'Password',
     register: 'Register',
     signIn: 'Sign in',
+    signOut: 'Sign out',
     createAccount: 'Create account',
     passwordHelp: 'Use at least 10 characters. Avoid common or numeric-only passwords.',
+    settings: 'Settings',
+    mode: 'Mode',
+    modeValue: 'English',
+    accountAuthTitle: 'Sign in',
+    accountAuthDescription: 'Sign in to publish, save drafts, and keep your creative history.',
+    checking: 'Checking',
   },
 };
-
-const fallbackCategories = ['旅行', '手帐', '摄影', '插画', '生活', '灵感', '咖啡', '花园'];
 
 export function HomePage() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { language } = useLanguage();
+  const { language, setLanguage } = useLanguage();
   const text = copy[language];
   const [hasToken, setHasToken] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authRedirectToComposer, setAuthRedirectToComposer] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [authMode, setAuthMode] = useState<AuthMode>('register');
   const [authEmail, setAuthEmail] = useState('');
   const [authUsername, setAuthUsername] = useState('');
@@ -129,16 +133,6 @@ export function HomePage() {
     queryFn: ({ pageParam }) => getPosts(pageParam),
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => cursorFromUrl(lastPage.next),
-  });
-
-  const categoriesQuery = useQuery({
-    queryKey: ['categories'],
-    queryFn: getCategories,
-  });
-
-  const tagsQuery = useQuery({
-    queryKey: ['tags'],
-    queryFn: getTags,
   });
 
   const currentUserQuery = useQuery({
@@ -172,20 +166,16 @@ export function HomePage() {
       setHasToken(true);
       setAuthPassword('');
       setAuthModalOpen(false);
+      setSettingsOpen(false);
       setAuthVersion((version) => version + 1);
       queryClient.invalidateQueries({ queryKey: ['current-user'] });
-      router.push('/posts/new');
+      if (authRedirectToComposer) {
+        router.push('/posts/new');
+      }
     },
   });
 
   const posts = postsQuery.data?.pages.flatMap((page) => page.results) ?? [];
-  const categories = categoriesQuery.data ?? [];
-  const tags = tagsQuery.data ?? [];
-  const visibleCategories = categories.length
-    ? categories.map((category) => category.name)
-    : language === 'zh'
-      ? fallbackCategories
-      : [];
 
   function resetAuthFeedback() {
     if (authMutation.isError || authMutation.isSuccess) {
@@ -209,7 +199,28 @@ export function HomePage() {
       return;
     }
 
+    setAuthRedirectToComposer(true);
+    setAuthMode('register');
     setAuthModalOpen(true);
+  }
+
+  function openAccountAuth() {
+    setAuthRedirectToComposer(false);
+    setAuthMode('sign-in');
+    setSettingsOpen(false);
+    setAuthModalOpen(true);
+  }
+
+  function signOut() {
+    clearAuthTokens();
+    setHasToken(false);
+    setSettingsOpen(false);
+    setAuthVersion((version) => version + 1);
+    queryClient.removeQueries({ queryKey: ['current-user'] });
+  }
+
+  function toggleMode() {
+    setLanguage(language === 'zh' ? 'en' : 'zh');
   }
 
   return (
@@ -235,93 +246,68 @@ export function HomePage() {
         </div>
 
         <nav className="mt-6 space-y-2">
-          {text.primaryNav.map((item, index) => (
-            <button
-              key={item.label}
-              type="button"
-              className={cn(
-                'flex h-11 w-full items-center gap-3 rounded-[8px] px-4 whitespace-nowrap',
-                language === 'zh' ? 'text-[13px]' : 'text-sm',
-                index === 0
-                  ? 'bg-[#eee7f8] font-medium text-[#7352bb]'
-                  : 'text-[#5f596a] transition hover:bg-white/70',
-              )}
-            >
-              <item.icon className="h-5 w-5" aria-hidden="true" />
-              {item.label}
-            </button>
-          ))}
+          {text.primaryNav.map((item, index) => {
+            const isCreateItem = item.label === (language === 'zh' ? '发布' : 'Create');
+
+            return (
+              <button
+                key={item.label}
+                type="button"
+                onClick={isCreateItem ? openComposer : undefined}
+                disabled={isCreateItem && hasToken && currentUserQuery.isLoading}
+                className={cn(
+                  'flex h-11 w-full items-center gap-3 whitespace-nowrap rounded-[8px] px-4',
+                  language === 'zh' ? 'text-[13px]' : 'text-sm',
+                  index === 0
+                    ? 'bg-[#eee7f8] font-medium text-[#7352bb]'
+                    : 'text-[#5f596a] transition hover:bg-white/70',
+                  isCreateItem && 'font-medium text-[#7352bb]',
+                )}
+              >
+                <item.icon className="h-5 w-5" aria-hidden="true" />
+                {item.label}
+              </button>
+            );
+          })}
         </nav>
 
-        <div className="mt-7 border-t border-[#e7e0ef] pt-6">
-          <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-[#514164]">
-            <Layers className="h-4 w-4" aria-hidden="true" />
-            {text.categories}
-          </div>
-          <div className="space-y-2">
-            {categoriesQuery.isLoading ? (
-              <div className="h-24 animate-pulse rounded-[8px] bg-white/55" />
-            ) : visibleCategories.length ? (
-              visibleCategories.map((category) => (
-                <button
-                  key={category}
-                  type="button"
-                  className={cn(
-                    'flex h-10 w-full items-center justify-between rounded-[8px] px-3 text-[#625a70] transition hover:bg-white/70',
-                    language === 'zh' ? 'text-[13px]' : 'text-sm',
-                  )}
-                >
-                  <span className="whitespace-nowrap">{category}</span>
-                  <Plus className="h-4 w-4 text-[#9a8ab7]" aria-hidden="true" />
-                </button>
-              ))
-            ) : (
-              <p className="text-sm leading-6 text-[#8a8493]">
-                {text.noCategories}
-              </p>
-            )}
-          </div>
-        </div>
-
-        <div className="mt-7 border-t border-[#e7e0ef] pt-6">
-          <div className="mb-4 text-sm font-semibold text-[#514164]">{text.tags}</div>
-          <div className="flex flex-wrap gap-2">
-            {tags.slice(0, 9).map((tag) => (
+        <div className="absolute bottom-5 left-5 right-5">
+          {settingsOpen ? (
+            <div className="mb-3 overflow-hidden rounded-[8px] border border-[#e0d6eb] bg-white/95 p-2 shadow-[0_18px_44px_rgba(68,54,86,0.16)]">
               <button
-                key={tag.id}
                 type="button"
-                className="rounded-full border border-[#ded4ea] bg-white/60 px-3 py-1.5 text-xs text-[#6d647a] transition hover:border-[#c3b1de]"
+                onClick={toggleMode}
+                className="flex h-11 w-full items-center justify-between rounded-[8px] px-3 text-sm text-[#5f596a] transition hover:bg-[#f3eef8]"
               >
-                {tag.name}
+                <span>{text.mode}</span>
+                <span className="text-xs text-[#8a8493]">{text.modeValue}</span>
               </button>
-            ))}
-            {!tagsQuery.isLoading && !tags.length ? (
-              <span className="text-sm leading-6 text-[#8a8493]">
-                {text.noTags}
-              </span>
-            ) : null}
-          </div>
+              <button
+                type="button"
+                onClick={currentUserQuery.data ? signOut : openAccountAuth}
+                disabled={hasToken && currentUserQuery.isLoading}
+                className="mt-1 flex h-11 w-full items-center justify-between rounded-[8px] px-3 text-sm text-[#5f596a] transition hover:bg-[#f3eef8] disabled:cursor-not-allowed disabled:opacity-55"
+              >
+                <span>
+                  {hasToken && currentUserQuery.isLoading
+                    ? text.checking
+                    : currentUserQuery.data
+                      ? text.signOut
+                      : text.signIn}
+                </span>
+              </button>
+            </div>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => setSettingsOpen((open) => !open)}
+            className="flex h-12 w-full items-center gap-3 rounded-[8px] border border-[#dfd5ea] bg-white/72 px-4 text-sm font-medium text-[#514164] shadow-sm transition hover:border-[#c6b8de] hover:bg-white"
+            aria-expanded={settingsOpen}
+          >
+            <Menu className="h-5 w-5" aria-hidden="true" />
+            {text.settings}
+          </button>
         </div>
-
-        <button
-          type="button"
-          onClick={openComposer}
-          disabled={hasToken && currentUserQuery.isLoading}
-          className="absolute bottom-5 left-5 right-5 overflow-hidden rounded-[8px] border border-[#d9cdec] px-5 py-5 text-left text-sm font-semibold text-white shadow-[0_14px_30px_rgba(125,92,198,0.28)] transition hover:scale-[1.01]"
-          style={{
-            backgroundImage:
-              'linear-gradient(90deg, rgba(88,55,151,0.78), rgba(125,92,198,0.3)), url(/images/mainpage-fuji-sakura.png)',
-            backgroundPosition: 'left 2px bottom -8px',
-            backgroundSize: '780px auto',
-          }}
-        >
-          <span className="flex items-center whitespace-nowrap">
-            {hasToken && currentUserQuery.isLoading ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : null}
-            {text.start}
-          </span>
-        </button>
       </aside>
 
       <section className="min-w-0">
@@ -345,7 +331,7 @@ export function HomePage() {
           <ErrorState message={getApiErrorMessage(postsQuery.error)} />
         ) : (
           <>
-            <PostGrid posts={posts} />
+            <PostGrid posts={posts} variant="coverOnly" />
 
             {postsQuery.hasNextPage ? (
               <div className="mt-8 flex justify-center">
@@ -377,10 +363,12 @@ export function HomePage() {
           <div className="mb-5 flex items-start justify-between gap-4">
             <div>
               <h2 id="home-auth-title" className="text-2xl font-semibold text-[#2f2938]">
-                {text.authTitle}
+                {authRedirectToComposer ? text.authTitle : text.accountAuthTitle}
               </h2>
               <p className="mt-2 text-sm leading-6 text-[#746f7d]">
-                {text.authDescription}
+                {authRedirectToComposer
+                  ? text.authDescription
+                  : text.accountAuthDescription}
               </p>
             </div>
             <button

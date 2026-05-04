@@ -4,9 +4,10 @@ import type { PostCard as PostCardType } from '@/lib/api';
 
 type PostGridProps = {
   posts: PostCardType[];
+  variant?: 'default' | 'coverOnly';
 };
 
-export function PostGrid({ posts }: PostGridProps) {
+export function PostGrid({ posts, variant = 'default' }: PostGridProps) {
   if (!posts.length) {
     return (
       <EmptyState
@@ -19,7 +20,7 @@ export function PostGrid({ posts }: PostGridProps) {
   return (
     <div className="columns-3 gap-7 [column-fill:_balance] 2xl:columns-4">
       {posts.map((post) => (
-        <PostCard key={post.id} post={post} />
+        <PostCard key={post.id} post={post} variant={variant} />
       ))}
     </div>
   );
