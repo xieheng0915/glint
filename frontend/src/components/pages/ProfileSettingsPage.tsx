@@ -103,6 +103,7 @@ export function ProfileSettingsPage() {
       setSavedMessage(text.saved);
       queryClient.setQueryData(['current-user'], user);
       queryClient.invalidateQueries({ queryKey: ['current-user'] });
+      router.push('/');
     },
   });
 
@@ -182,16 +183,27 @@ export function ProfileSettingsPage() {
         ) : currentUserQuery.data ? (
           <>
             <div className="flex items-center gap-5">
+              <Avatar
+                alt={currentUserQuery.data.username}
+                src={currentUserQuery.data.avatar}
+                size="lg"
+                className={isNight ? 'ring-white/20' : ''}
+              />
               <div>
-                <Avatar
-                  alt={currentUserQuery.data.username}
-                  src={currentUserQuery.data.avatar}
-                  size="lg"
-                  className={isNight ? 'ring-white/20' : ''}
-                />
+                <h1
+                  className={cn(
+                    'text-4xl font-semibold tracking-normal',
+                    isNight ? 'text-white' : 'text-[#2f2938]',
+                  )}
+                >
+                  {text.title}
+                </h1>
+                <p className={cn('mt-2 max-w-xl text-sm leading-6', isNight ? 'text-white/70' : 'text-[#746f7d]')}>
+                  {text.description}
+                </p>
                 <label
                   className={cn(
-                    'mt-3 inline-flex h-9 cursor-pointer items-center rounded-full border px-4 text-xs font-medium transition',
+                    'mt-4 inline-flex h-9 cursor-pointer items-center rounded-full border px-4 text-xs font-medium transition',
                     isNight
                       ? 'border-white/15 bg-white/10 text-white hover:border-white/35'
                       : 'border-[#d7cbe7] bg-white/70 text-[#5d4d76] hover:border-[#bba8d9]',
@@ -215,19 +227,6 @@ export function ProfileSettingsPage() {
                     aria-label={text.avatar}
                   />
                 </label>
-              </div>
-              <div>
-                <h1
-                  className={cn(
-                    'text-4xl font-semibold tracking-normal',
-                    isNight ? 'text-white' : 'text-[#2f2938]',
-                  )}
-                >
-                  {text.title}
-                </h1>
-                <p className={cn('mt-2 max-w-xl text-sm leading-6', isNight ? 'text-white/70' : 'text-[#746f7d]')}>
-                  {text.description}
-                </p>
               </div>
             </div>
 
