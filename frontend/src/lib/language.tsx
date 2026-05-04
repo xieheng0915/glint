@@ -20,9 +20,9 @@ export type TemplateOption = {
 };
 
 export const brandFont =
-  '"Ma Shan Zheng", "STKaiti", "KaiTi", "Kaiti SC", "Songti SC", serif';
+  '"PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Heiti SC", Arial, sans-serif';
 export const chineseBrandFont =
-  '"Liu Jian Mao Cao", "Ma Shan Zheng", "STKaiti", "KaiTi", "Kaiti SC", "Songti SC", cursive';
+  '"Liu Jian Mao Cao", "Ma Shan Zheng", "STKaiti", "KaiTi", "Kaiti SC", cursive';
 export const englishBrandFont = '"Dancing Script", "Great Vibes", cursive';
 export const englishUiFont =
   '"Cormorant Garamond", "Iowan Old Style", Georgia, serif';
