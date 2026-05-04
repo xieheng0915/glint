@@ -68,6 +68,11 @@ export type RegisterRequest = LoginRequest & {
   username: string;
 };
 
+export type UpdateProfileRequest = {
+  username?: string;
+  bio?: string;
+};
+
 export type PostStatus = 'draft' | 'published' | 'archived';
 
 export type PostCard = {
@@ -398,9 +403,17 @@ export async function getCurrentUser() {
   return data;
 }
 
-export async function getMyPosts(status?: PostStatus) {
+export async function updateProfile(payload: UpdateProfileRequest) {
+  const { data } = await api.patch<CurrentUser>('/api/v1/me/profile/', payload);
+  return data;
+}
+
+export async function getMyPosts(status?: PostStatus, cursor?: string | null) {
   const { data } = await api.get<CursorPage<ManagedPost>>('/api/v1/me/posts/', {
-    params: status ? { status } : undefined,
+    params: {
+      ...(status ? { status } : {}),
+      ...(cursor ? { cursor } : {}),
+    },
   });
   return data;
 }
