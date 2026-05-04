@@ -42,7 +42,8 @@ body[data-glint-theme="night"] {
 
 body[data-glint-language="zh"] {
   font-family:
-    "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Heiti SC", Arial, sans-serif;
+    "LXGW WenKai", "LXGW WenKai TC", "Kaiti SC", "STKaiti", "KaiTi", "Noto Serif SC",
+    "PingFang SC", "Microsoft YaHei", serif;
 }
 
 body[data-glint-language="en"] {
