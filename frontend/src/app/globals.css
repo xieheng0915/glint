@@ -42,7 +42,7 @@ body[data-glint-theme="night"] {
 
 body[data-glint-language="zh"] {
   font-family:
-    "Ma Shan Zheng", "STKaiti", "KaiTi", "Kaiti SC", "Songti SC", serif;
+    "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Heiti SC", Arial, sans-serif;
 }
 
 body[data-glint-language="en"] {
