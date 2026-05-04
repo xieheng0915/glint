@@ -54,19 +54,16 @@ export function PostCard({
       </div>
 
       <div className={cn(isCoverOnly ? 'px-1 pt-3' : 'p-4')}>
-        <h3
-          className={cn(
-            'line-clamp-2 font-semibold leading-snug',
-            isCoverOnly ? 'text-[17px]' : 'text-lg',
-            isCoverOnly && isNight ? 'text-white' : 'text-[#2f2938]',
-          )}
-        >
-          {post.title}
-        </h3>
+        {!isCoverOnly ? (
+          <h3 className="line-clamp-2 text-lg font-semibold leading-snug text-[#2f2938]">
+            {post.title}
+          </h3>
+        ) : null}
         {post.excerpt ? (
           <p
             className={cn(
-              'mt-2 line-clamp-2 text-sm leading-6',
+              'line-clamp-2 text-sm leading-6',
+              !isCoverOnly ? 'mt-2' : '',
               isCoverOnly && isNight ? 'text-white/70' : 'text-[#746f7d]',
             )}
           >
