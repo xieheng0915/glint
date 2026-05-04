@@ -37,9 +37,6 @@ def build_storage_url(request, value):
         except Exception:
             url = value
 
-    if request is not None and url.startswith('/'):
-        return request.build_absolute_uri(url)
-
     return url
 
 
