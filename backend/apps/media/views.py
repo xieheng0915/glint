@@ -9,9 +9,11 @@ from rest_framework import generics, status
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import serializers as drf_serializers
+from django.conf import settings
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.shortcuts import get_object_or_404
+from urllib.parse import urlparse
 
 from apps.users.permissions import IsPublicUser
 
@@ -102,14 +104,14 @@ class CompleteUploadView(APIView):
         serializer.is_valid(raise_exception=True)
         media = Media.objects.get(id=serializer.validated_data['media_id'], owner=request.user)
 
+        media.status = 'processing'
+        media.save(update_fields=['status'])
+
         # 触发异步处理
         if media.media_type == 'image':
             process_image.delay(str(media.id))
         elif media.media_type == 'video':
             process_video.delay(str(media.id))
-
-        media.status = 'processing'
-        media.save(update_fields=['status'])
 
         return Response({'status': 'processing', 'media_id': str(media.id)},
                         status=status.HTTP_202_ACCEPTED)
@@ -152,7 +154,24 @@ class LocalUploadView(APIView):
         return Response({'status': 'uploaded', 'media_id': str(media.id)})
 
 
-class MediaDetailView(generics.RetrieveAPIView):
+def storage_name_from_url(value):
+    if not value:
+        return None
+
+    name = value
+    if name.startswith(('http://', 'https://')):
+        name = urlparse(name).path
+
+    media_url = settings.MEDIA_URL or '/media/'
+    if media_url and name.startswith(media_url):
+        name = name[len(media_url):]
+    elif name.startswith('/'):
+        name = name.lstrip('/')
+
+    return name or None
+
+
+class MediaDetailView(generics.RetrieveDestroyAPIView):
     permission_classes = [IsPublicUser]
 
     def get_queryset(self):
@@ -173,3 +192,17 @@ class MediaDetailView(generics.RetrieveAPIView):
                 return build_storage_url(self.context.get('request'), obj.original_url)
 
         return MediaSerializer
+
+    def perform_destroy(self, instance):
+        storage_names = [storage_name_from_url(instance.original_url)]
+        storage_names.extend(
+            storage_name_from_url(value)
+            for value in (instance.variants or {}).values()
+            if isinstance(value, str)
+        )
+
+        for storage_name in {name for name in storage_names if name}:
+            if default_storage.exists(storage_name):
+                default_storage.delete(storage_name)
+
+        instance.delete()

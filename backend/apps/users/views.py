@@ -2,6 +2,7 @@
 from django.contrib.auth import get_user_model
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, permissions, status
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -11,14 +12,16 @@ from apps.posts.models import Post
 from apps.posts.serializers import PostListSerializer
 from apps.posts.views import PostCursorPagination
 
-from .models import Follow
+from .models import Follow, GlobalTemplate, UserTemplate
 from .permissions import IsPublicUser
 from .serializers import (
     CurrentUserSerializer,
+    GlobalTemplateSerializer,
     ProfileUpdateSerializer,
     PublicTokenObtainPairSerializer,
     PublicTokenRefreshSerializer,
     RegisterSerializer,
+    UserTemplateSerializer,
     UserProfileSerializer,
 )
 
@@ -72,6 +75,28 @@ class ProfileView(APIView):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(CurrentUserSerializer(request.user, context={'request': request}).data)
+
+
+class MyTemplatesView(generics.ListCreateAPIView):
+    serializer_class = UserTemplateSerializer
+    permission_classes = [IsPublicUser]
+    parser_classes = [MultiPartParser, FormParser]
+    pagination_class = None
+
+    def get_queryset(self):
+        return UserTemplate.objects.filter(owner=self.request.user)
+
+    def perform_create(self, serializer):
+        serializer.save(owner=self.request.user)
+
+
+class GlobalTemplateListView(generics.ListAPIView):
+    serializer_class = GlobalTemplateSerializer
+    permission_classes = [permissions.AllowAny]
+    pagination_class = None
+
+    def get_queryset(self):
+        return GlobalTemplate.objects.filter(is_active=True).order_by('sort_order', 'name')
 
 
 class UserProfileView(generics.RetrieveAPIView):

@@ -11,7 +11,7 @@ import {
 
 export type Language = 'zh' | 'en';
 export type ThemeMode = 'day' | 'night';
-export type TemplateId = 'hydrangea' | 'fuji';
+export type TemplateId = string;
 
 export type TemplateOption = {
   id: TemplateId;
@@ -19,13 +19,16 @@ export type TemplateOption = {
   image: string;
 };
 
+const PERSONAL_TEMPLATES_KEY = 'glint_personal_templates';
+const GLOBAL_TEMPLATES_KEY = 'glint_global_templates';
+
 export const brandFont =
-  '"Songti SC", "STSong", "SimSun", "宋体", serif';
+  '"AR PL UKai CN", "AR PL UKai TW", "Kaiti SC", "KaiTi", "STKaiti", "BiauKai", "DFKai-SB", serif';
 export const chineseBrandFont =
   '"Liu Jian Mao Cao", "Ma Shan Zheng", "STKaiti", "KaiTi", "Kaiti SC", cursive';
 export const englishBrandFont = '"Dancing Script", "Great Vibes", cursive';
 export const englishUiFont =
-  '"Cormorant Garamond", "Iowan Old Style", Georgia, serif';
+  '"Cormorant Garamond", "Iowan Old Style", Georgia, "AR PL UKai CN", "AR PL UKai TW", "Kaiti SC", "KaiTi", "STKaiti", serif';
 
 export const templateOptions: TemplateOption[] = [
   {
@@ -40,9 +43,89 @@ export const templateOptions: TemplateOption[] = [
   },
 ];
 
+function normalizeTemplateImageUrl(image: string) {
+  try {
+    const parsed = new URL(image);
+    if (
+      parsed.hostname === 'localhost' ||
+      parsed.hostname === '127.0.0.1' ||
+      parsed.hostname === 'backend'
+    ) {
+      return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    }
+  } catch {
+    // Relative template URLs are expected in local/dev environments.
+  }
+
+  return image;
+}
+
+function normalizeTemplateOption(option: TemplateOption): TemplateOption {
+  return {
+    ...option,
+    image: normalizeTemplateImageUrl(option.image),
+  };
+}
+
+function readPersonalTemplates() {
+  if (typeof window === 'undefined') return [];
+
+  try {
+    const parsed = JSON.parse(localStorage.getItem(PERSONAL_TEMPLATES_KEY) ?? '[]');
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (option): option is TemplateOption =>
+          typeof option?.id === 'string' &&
+          typeof option?.name === 'string' &&
+          typeof option?.image === 'string',
+      )
+      .map(normalizeTemplateOption);
+  } catch {
+    return [];
+  }
+}
+
+function readGlobalTemplates() {
+  if (typeof window === 'undefined') return [];
+
+  try {
+    const parsed = JSON.parse(localStorage.getItem(GLOBAL_TEMPLATES_KEY) ?? '[]');
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (option): option is TemplateOption =>
+          typeof option?.id === 'string' &&
+          typeof option?.name === 'string' &&
+          typeof option?.image === 'string',
+      )
+      .map(normalizeTemplateOption);
+  } catch {
+    return [];
+  }
+}
+
+export function storePersonalTemplates(options: TemplateOption[]) {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(
+    PERSONAL_TEMPLATES_KEY,
+    JSON.stringify(options.map(normalizeTemplateOption)),
+  );
+}
+
+export function storeGlobalTemplates(options: TemplateOption[]) {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(
+    GLOBAL_TEMPLATES_KEY,
+    JSON.stringify(options.map(normalizeTemplateOption)),
+  );
+}
+
 export function getTemplateImage(template: TemplateId) {
   return (
     templateOptions.find((option) => option.id === template)?.image ??
+    readGlobalTemplates().find((option) => option.id === template)?.image ??
+    readPersonalTemplates().find((option) => option.id === template)?.image ??
     templateOptions[0].image
   );
 }
@@ -75,7 +158,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     }
 
     const storedTemplate = localStorage.getItem('glint_template');
-    if (storedTemplate === 'hydrangea' || storedTemplate === 'fuji') {
+    if (storedTemplate) {
       setTemplateState(storedTemplate);
     }
   }, []);
@@ -86,6 +169,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   }, [theme]);
 
   useEffect(() => {
+    document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en';
     document.documentElement.dataset.glintLanguage = language;
     document.body.dataset.glintLanguage = language;
   }, [language]);

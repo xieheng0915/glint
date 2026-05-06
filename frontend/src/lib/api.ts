@@ -54,6 +54,22 @@ export type CurrentUser = UserProfile & {
   email: string;
 };
 
+export type UserTemplate = {
+  id: UUID;
+  name: string;
+  image: Url;
+  created_at: ISODateTime;
+};
+
+export type GlobalTemplate = {
+  id: UUID;
+  name: string;
+  slug: string;
+  image: Url;
+  sort_order: number;
+  updated_at: ISODateTime;
+};
+
 export type AuthTokens = {
   access: string;
   refresh: string;
@@ -81,21 +97,32 @@ export type PostCard = {
   title: string;
   excerpt: string;
   cover_image: Url | null;
+  cover_media_type: 'image' | 'video' | null;
   cover_aspect_ratio: number;
   author: AuthorMini;
   category: Category | null;
   view_count: number;
   like_count: number;
+  bookmark_count: number;
+  liked_by_me?: boolean;
+  bookmarked_by_me?: boolean;
   published_at: ISODateTime;
+};
+
+export type PostListFilters = {
+  topic?: string | null;
+  feed?: 'following' | 'saved' | null;
 };
 
 export type PostDetail = PostCard & {
   content: string;
+  cover_media_id: UUID | null;
   tags: Tag[];
   status: PostStatus;
   created_at: ISODateTime;
   updated_at: ISODateTime;
   liked_by_me?: boolean;
+  bookmarked_by_me?: boolean;
 };
 
 export type CreatePostRequest = {
@@ -116,6 +143,7 @@ export type DraftPost = {
   excerpt: string;
   cover_image: Url | null;
   cover_media_id: UUID | null;
+  cover_media_type: 'image' | 'video' | null;
   cover_aspect_ratio: number;
   category: Category | null;
   tags: Tag[];
@@ -128,6 +156,7 @@ export type DraftPost = {
 export type ManagedPost = DraftPost & {
   view_count: number;
   like_count: number;
+  bookmark_count: number;
   published_at: ISODateTime | null;
 };
 
@@ -216,6 +245,21 @@ export type GenerateContentResponse = {
   suggestions?: string[];
 };
 
+export type FollowToggleResponse = {
+  following: boolean;
+  follower_count: number;
+};
+
+export type LikeToggleResponse = {
+  liked: boolean;
+  like_count: number;
+};
+
+export type BookmarkToggleResponse = {
+  bookmarked: boolean;
+  bookmark_count: number;
+};
+
 type RetriableRequestConfig = InternalAxiosRequestConfig & {
   _retry?: boolean;
 };
@@ -226,6 +270,23 @@ type RefreshTokenResponse = {
 
 const ACCESS_TOKEN_KEY = 'access_token';
 const REFRESH_TOKEN_KEY = 'refresh_token';
+const AUTH_CHANGED_EVENT = 'glint-auth-changed';
+
+function emitAuthChanged() {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new Event(AUTH_CHANGED_EVENT));
+}
+
+export function onAuthChanged(handler: () => void) {
+  if (typeof window === 'undefined') return () => {};
+  window.addEventListener(AUTH_CHANGED_EVENT, handler);
+  window.addEventListener('storage', handler);
+
+  return () => {
+    window.removeEventListener(AUTH_CHANGED_EVENT, handler);
+    window.removeEventListener('storage', handler);
+  };
+}
 
 export function getStoredAccessToken() {
   if (typeof window === 'undefined') return null;
@@ -236,12 +297,14 @@ export function storeAuthTokens(tokens: AuthTokens) {
   if (typeof window === 'undefined') return;
   localStorage.setItem(ACCESS_TOKEN_KEY, tokens.access);
   localStorage.setItem(REFRESH_TOKEN_KEY, tokens.refresh);
+  emitAuthChanged();
 }
 
 export function clearAuthTokens() {
   if (typeof window === 'undefined') return;
   localStorage.removeItem(ACCESS_TOKEN_KEY);
   localStorage.removeItem(REFRESH_TOKEN_KEY);
+  emitAuthChanged();
 }
 
 export const api = axios.create({
@@ -274,6 +337,7 @@ api.interceptors.response.use(
             { refresh },
           );
           localStorage.setItem(ACCESS_TOKEN_KEY, data.access);
+          emitAuthChanged();
           original.headers.Authorization = `Bearer ${data.access}`;
           return api.request(original);
         } catch {
@@ -357,9 +421,17 @@ export function cursorFromUrl(next: string | null | undefined) {
   }
 }
 
-export async function getPosts(cursor?: string | null) {
+export async function getPosts(
+  cursor?: string | null,
+  filters: PostListFilters = {},
+) {
+  const params = {
+    ...(cursor ? { cursor } : {}),
+    ...(filters.topic ? { topic: filters.topic } : {}),
+    ...(filters.feed ? { feed: filters.feed } : {}),
+  };
   const { data } = await api.get<CursorPage<PostCard>>('/api/v1/posts/', {
-    params: cursor ? { cursor } : undefined,
+    params: Object.keys(params).length ? params : undefined,
   });
   return data;
 }
@@ -403,9 +475,45 @@ export async function getCurrentUser() {
   return data;
 }
 
+export async function getUserProfile(username: string) {
+  const { data } = await api.get<UserProfile>(`/api/v1/users/${username}/`);
+  return data;
+}
+
+export async function toggleUserFollow(username: string) {
+  const { data } = await api.post<FollowToggleResponse>(
+    `/api/v1/users/${username}/follow/`,
+  );
+  return data;
+}
+
 export async function updateProfile(payload: UpdateProfileRequest | FormData) {
   const { data } = await api.patch<CurrentUser>('/api/v1/me/profile/', payload);
   return data;
+}
+
+export async function getMyTemplates() {
+  const { data } = await api.get<UserTemplate[]>('/api/v1/me/templates/');
+  return data.map((template) => ({
+    ...template,
+    image: normalizeMediaUrl(template.image) ?? template.image,
+  }));
+}
+
+export async function getGlobalTemplates() {
+  const { data } = await api.get<GlobalTemplate[]>('/api/v1/templates/');
+  return data.map((template) => ({
+    ...template,
+    image: normalizeMediaUrl(template.image) ?? template.image,
+  }));
+}
+
+export async function createMyTemplate(payload: FormData) {
+  const { data } = await api.post<UserTemplate>('/api/v1/me/templates/', payload);
+  return {
+    ...data,
+    image: normalizeMediaUrl(data.image) ?? data.image,
+  };
 }
 
 export async function getMyPosts(status?: PostStatus, cursor?: string | null) {
@@ -419,7 +527,14 @@ export async function getMyPosts(status?: PostStatus, cursor?: string | null) {
 }
 
 export async function togglePostLike(slug: string) {
-  const { data } = await api.post<unknown>(`/api/v1/posts/${slug}/like/`);
+  const { data } = await api.post<LikeToggleResponse>(`/api/v1/posts/${slug}/like/`);
+  return data;
+}
+
+export async function togglePostBookmark(slug: string) {
+  const { data } = await api.post<BookmarkToggleResponse>(
+    `/api/v1/posts/${slug}/bookmark/`,
+  );
   return data;
 }
 
@@ -433,6 +548,19 @@ export async function createComment(slug: string, payload: CreateCommentRequest)
 
 export async function createPost(payload: CreatePostRequest) {
   const { data } = await api.post<DraftPost | PostDetail>('/api/v1/posts/', payload);
+  return data;
+}
+
+export async function updatePost(slug: string, payload: Partial<CreatePostRequest>) {
+  const { data } = await api.patch<DraftPost | PostDetail>(
+    `/api/v1/posts/${slug}/`,
+    payload,
+  );
+  return data;
+}
+
+export async function publishPost(slug: string) {
+  const { data } = await api.post<PostDetail>(`/api/v1/posts/${slug}/publish/`);
   return data;
 }
 
@@ -462,6 +590,10 @@ export async function getMedia(mediaId: UUID) {
   return data;
 }
 
+export async function deleteMedia(mediaId: UUID) {
+  await api.delete(`/api/v1/media/${mediaId}/`);
+}
+
 export function normalizeMediaUrl(url: string | null | undefined) {
   if (!url) return null;
 
@@ -482,6 +614,10 @@ export function normalizeMediaUrl(url: string | null | undefined) {
 }
 
 export function getBestMediaUrl(media: MediaAsset) {
+  if (media.media_type === 'video') {
+    return normalizeMediaUrl(media.variants?.video_720p ?? media.original_url);
+  }
+
   return normalizeMediaUrl(
     media.variants?.medium_800 ??
       media.variants?.large_1600 ??
@@ -491,16 +627,36 @@ export function getBestMediaUrl(media: MediaAsset) {
   );
 }
 
+function sleep(ms: number) {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+async function waitForProcessedMedia(mediaId: UUID, initialMedia: MediaAsset) {
+  let media = initialMedia;
+  for (let attempt = 0; attempt < 10 && media.status === 'processing'; attempt += 1) {
+    await sleep(800);
+    media = await getMedia(mediaId);
+  }
+  return media;
+}
+
 export async function uploadMediaFile(file: File) {
   const token = getStoredAccessToken();
   if (!token) {
     throw new Error('Please sign in before uploading media.');
   }
 
-  const mediaType = file.type.startsWith('video/') ? 'video' : 'image';
+  const mediaType =
+    file.type.startsWith('video/') ||
+    /\.(mp4|mov|m4v|webm|avi|mkv|ogv|mpeg|mpg|3gp|3g2)$/i.test(file.name)
+      ? 'video'
+      : 'image';
   const upload = await initiateUpload({
     filename: file.name,
-    content_type: file.type || 'application/octet-stream',
+    content_type:
+      file.type || (mediaType === 'video' ? 'video/mp4' : 'image/jpeg'),
     file_size: file.size,
     media_type: mediaType,
   });
@@ -512,24 +668,22 @@ export async function uploadMediaFile(file: File) {
       body: file,
       headers: file.type ? { 'Content-Type': file.type } : undefined,
     });
+
+    if (!uploadResponse.ok) {
+      const detail = await uploadResponse.text().catch(() => '');
+      throw new Error(
+        detail || `The media upload failed with status ${uploadResponse.status}.`,
+      );
+    }
   } else {
     const body = new FormData();
     body.append('file', file);
-    uploadResponse = await fetch(upload.upload_url, {
-      method: upload.upload_method,
-      body,
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    });
-  }
-
-  if (!uploadResponse.ok) {
-    throw new Error('The media upload failed.');
+    await api.post(upload.upload_url, body);
   }
 
   await completeUpload(upload.media_id);
-  return getMedia(upload.media_id);
+  const media = await getMedia(upload.media_id);
+  return waitForProcessedMedia(upload.media_id, media);
 }
 
 export async function generateContent(payload: GenerateContentRequest) {

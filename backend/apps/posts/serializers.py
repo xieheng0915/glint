@@ -1,4 +1,6 @@
 """Post, taxonomy, and comment serializers."""
+import re
+
 from django.core.files.storage import default_storage
 from rest_framework import serializers
 
@@ -6,6 +8,15 @@ from apps.media.models import Media
 from apps.users.serializers import AuthorMiniSerializer
 
 from .models import Category, Comment, Post, Tag
+
+
+IMAGE_MARKDOWN_RE = re.compile(
+    r'^\s*!\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)(?:\{[^}]*\})?\s*$'
+)
+COMPOSE_MODE_RE = re.compile(
+    r'^\s*<!--\s*glint:compose-mode=(media|text)\s*-->\s*$',
+    re.IGNORECASE,
+)
 
 
 class CategorySerializer(serializers.ModelSerializer):
@@ -34,24 +45,69 @@ def build_storage_url(request, value):
     return url
 
 
+def get_first_content_image_url(content):
+    if not content:
+        return None
+
+    for line in content.splitlines():
+        match = IMAGE_MARKDOWN_RE.match(line)
+        if match:
+            return match.group(1)
+
+    return None
+
+
+def get_persisted_compose_mode(content):
+    if not content:
+        return None
+
+    for line in content.splitlines():
+        match = COMPOSE_MODE_RE.match(line)
+        if match:
+            return match.group(1).lower()
+
+    return None
+
+
 class PostListSerializer(serializers.ModelSerializer):
     """瀑布流列表用的精简版"""
     author = AuthorMiniSerializer(read_only=True)
     category = CategorySerializer(read_only=True)
     cover_image = serializers.SerializerMethodField()
+    cover_media_type = serializers.CharField(
+        source='cover_media.media_type',
+        read_only=True,
+        allow_null=True,
+    )
+    liked_by_me = serializers.SerializerMethodField()
+    bookmarked_by_me = serializers.SerializerMethodField()
+    bookmark_count = serializers.IntegerField(source='bookmarks.count', read_only=True)
 
     class Meta:
         model = Post
         fields = [
             'id', 'title', 'slug', 'excerpt',
-            'cover_image', 'cover_aspect_ratio',
+            'cover_image', 'cover_media_type', 'cover_aspect_ratio',
             'author', 'category',
-            'view_count', 'like_count',
+            'view_count', 'like_count', 'bookmark_count',
+            'liked_by_me', 'bookmarked_by_me',
             'published_at',
         ]
 
     def get_cover_image(self, obj):
         return get_post_cover_url(obj, self.context.get('request'))
+
+    def get_liked_by_me(self, obj):
+        request = self.context.get('request')
+        if not request or not request.user.is_authenticated:
+            return False
+        return obj.likes.filter(user=request.user).exists()
+
+    def get_bookmarked_by_me(self, obj):
+        request = self.context.get('request')
+        if not request or not request.user.is_authenticated:
+            return False
+        return obj.bookmarks.filter(user=request.user).exists()
 
 
 class PostDetailSerializer(serializers.ModelSerializer):
@@ -60,17 +116,29 @@ class PostDetailSerializer(serializers.ModelSerializer):
     category = CategorySerializer(read_only=True)
     tags = TagSerializer(many=True, read_only=True)
     cover_image = serializers.SerializerMethodField()
+    cover_media_id = serializers.UUIDField(
+        source='cover_media.id',
+        read_only=True,
+        allow_null=True,
+    )
+    cover_media_type = serializers.CharField(
+        source='cover_media.media_type',
+        read_only=True,
+        allow_null=True,
+    )
     liked_by_me = serializers.SerializerMethodField()
+    bookmarked_by_me = serializers.SerializerMethodField()
+    bookmark_count = serializers.IntegerField(source='bookmarks.count', read_only=True)
 
     class Meta:
         model = Post
         fields = [
             'id', 'title', 'slug', 'content', 'excerpt',
-            'cover_image', 'cover_aspect_ratio',
+            'cover_image', 'cover_media_id', 'cover_media_type', 'cover_aspect_ratio',
             'author', 'category', 'tags',
-            'status', 'view_count', 'like_count',
+            'status', 'view_count', 'like_count', 'bookmark_count',
             'created_at', 'updated_at', 'published_at',
-            'liked_by_me',
+            'liked_by_me', 'bookmarked_by_me',
         ]
         read_only_fields = ['view_count', 'like_count', 'slug']
 
@@ -83,6 +151,12 @@ class PostDetailSerializer(serializers.ModelSerializer):
             return False
         return obj.likes.filter(user=request.user).exists()
 
+    def get_bookmarked_by_me(self, obj):
+        request = self.context.get('request')
+        if not request or not request.user.is_authenticated:
+            return False
+        return obj.bookmarks.filter(user=request.user).exists()
+
 
 class DraftPostSerializer(serializers.ModelSerializer):
     category = CategorySerializer(read_only=True)
@@ -90,6 +164,11 @@ class DraftPostSerializer(serializers.ModelSerializer):
     cover_image = serializers.SerializerMethodField()
     cover_media_id = serializers.UUIDField(
         source='cover_media.id',
+        read_only=True,
+        allow_null=True,
+    )
+    cover_media_type = serializers.CharField(
+        source='cover_media.media_type',
         read_only=True,
         allow_null=True,
     )
@@ -104,6 +183,7 @@ class DraftPostSerializer(serializers.ModelSerializer):
             'excerpt',
             'cover_image',
             'cover_media_id',
+            'cover_media_type',
             'cover_aspect_ratio',
             'category',
             'tags',
@@ -126,6 +206,12 @@ class ManagedPostSerializer(serializers.ModelSerializer):
         read_only=True,
         allow_null=True,
     )
+    cover_media_type = serializers.CharField(
+        source='cover_media.media_type',
+        read_only=True,
+        allow_null=True,
+    )
+    bookmark_count = serializers.IntegerField(source='bookmarks.count', read_only=True)
 
     class Meta:
         model = Post
@@ -137,12 +223,14 @@ class ManagedPostSerializer(serializers.ModelSerializer):
             'excerpt',
             'cover_image',
             'cover_media_id',
+            'cover_media_type',
             'cover_aspect_ratio',
             'category',
             'tags',
             'status',
             'view_count',
             'like_count',
+            'bookmark_count',
             'autosaved_at',
             'created_at',
             'updated_at',
@@ -187,7 +275,7 @@ class PostWriteSerializer(serializers.ModelSerializer):
         ]
         extra_kwargs = {
             'title': {'required': True},
-            'content': {'required': True},
+            'content': {'required': True, 'allow_blank': True},
             'excerpt': {'required': False, 'allow_blank': True},
         }
 
@@ -197,8 +285,8 @@ class PostWriteSerializer(serializers.ModelSerializer):
             return value
         if value.owner_id != request.user.id:
             raise serializers.ValidationError('Cover media must belong to the current user.')
-        if value.media_type != 'image':
-            raise serializers.ValidationError('Cover media must be an image.')
+        if value.media_type not in {'image', 'video'}:
+            raise serializers.ValidationError('Cover media must be an image or video.')
         return value
 
     def validate(self, attrs):
@@ -245,14 +333,23 @@ class CommentSerializer(serializers.ModelSerializer):
 
 def get_post_cover_url(post, request):
     if post.cover_media_id:
-        variants = post.cover_media.variants or {}
-        for key in ('large_1600', 'medium_800', 'thumbnail_200', 'thumbnail'):
+        media = post.cover_media
+        variants = media.variants or {}
+        variant_keys = (
+            ('thumbnail',)
+            if media.media_type == 'video'
+            else ('large_1600', 'medium_800', 'thumbnail_200', 'thumbnail')
+        )
+        for key in variant_keys:
             if variants.get(key):
                 return build_storage_url(request, variants[key])
-        if post.cover_media.original_url:
-            return build_storage_url(request, post.cover_media.original_url)
+        if media.media_type == 'image' and media.original_url:
+            return build_storage_url(request, media.original_url)
 
     if post.cover_image:
         return build_storage_url(request, post.cover_image.url)
 
-    return None
+    if get_persisted_compose_mode(post.content) == 'text':
+        return None
+
+    return build_storage_url(request, get_first_content_image_url(post.content))

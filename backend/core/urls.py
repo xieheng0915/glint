@@ -3,6 +3,7 @@ from django.contrib import admin
 from django.conf import settings
 from django.conf.urls.static import static
 from django.urls import path, include
+from django.views.generic import RedirectView
 from drf_spectacular.views import (
     SpectacularAPIView,
     SpectacularSwaggerView,
@@ -12,6 +13,7 @@ from apps.posts import views as post_views
 from apps.users import views as user_views
 
 urlpatterns = [
+    path('', RedirectView.as_view(url='/admin/', permanent=False), name='root'),
     path('admin/', admin.site.urls),
 
     # API
@@ -19,6 +21,8 @@ urlpatterns = [
         path('auth/', include('apps.users.auth_urls')),
         path('users/', include('apps.users.urls')),
         path('me/profile/', user_views.ProfileView.as_view(), name='me-profile'),
+        path('me/templates/', user_views.MyTemplatesView.as_view(), name='me-templates'),
+        path('templates/', user_views.GlobalTemplateListView.as_view(), name='template-list'),
         path('me/posts/', post_views.MyPostsView.as_view(), name='me-posts'),
         path('me/drafts/', post_views.MyDraftsView.as_view(), name='me-drafts'),
         path('posts/', include('apps.posts.urls')),

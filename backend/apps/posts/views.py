@@ -13,7 +13,7 @@ from apps.users.permissions import (
     is_public_user,
 )
 
-from .models import Category, Comment, Like, Post, Tag
+from .models import Bookmark, Category, Comment, Like, Post, Tag
 from .serializers import (
     CategorySerializer,
     CommentCreateSerializer,
@@ -25,7 +25,6 @@ from .serializers import (
     PostWriteSerializer,
     TagSerializer,
 )
-
 
 class PostCursorPagination(CursorPagination):
     """瀑布流必须用游标分页 - 避免新内容插入导致重复或跳过"""
@@ -58,6 +57,8 @@ def set_cover_aspect_ratio(post):
         post.cover_aspect_ratio = round(media.width / media.height, 4)
     elif media is None:
         post.cover_aspect_ratio = 1.0
+    else:
+        post.cover_aspect_ratio = 1.0
 
 
 def serialize_post_for_status(post, request, status_code=status.HTTP_200_OK):
@@ -77,7 +78,7 @@ class PostViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in {'list', 'retrieve'}:
             return [permissions.AllowAny()]
-        if self.action in {'create', 'like'}:
+        if self.action in {'create', 'like', 'bookmark'}:
             return [IsPublicUser()]
         return [IsAuthorOrReadOnly()]
 
@@ -96,12 +97,47 @@ class PostViewSet(viewsets.ModelViewSet):
         ).prefetch_related('tags')
 
         if self.action == 'list':
-            return queryset.filter(status='published')
+            return self.filter_list_queryset(queryset.filter(status='published'))
 
         user = self.request.user
         if is_public_user(user):
             return queryset.filter(Q(status='published') | Q(author=user))
         return queryset.filter(status='published')
+
+    def filter_list_queryset(self, queryset):
+        feed = self.request.query_params.get('feed')
+        topic = self.request.query_params.get('topic')
+        tag = self.request.query_params.get('tag')
+        category = self.request.query_params.get('category')
+
+        if feed == 'following':
+            user = self.request.user
+            if is_public_user(user):
+                queryset = queryset.filter(author__followers__follower=user)
+            else:
+                queryset = queryset.none()
+        elif feed == 'saved':
+            user = self.request.user
+            if is_public_user(user):
+                queryset = queryset.filter(bookmarks__user=user)
+            else:
+                queryset = queryset.none()
+
+        if topic:
+            queryset = queryset.filter(
+                Q(tags__slug=topic)
+                | Q(tags__name__iexact=topic)
+                | Q(category__slug=topic)
+                | Q(category__name__iexact=topic)
+            ).distinct()
+        if tag:
+            queryset = queryset.filter(Q(tags__slug=tag) | Q(tags__name__iexact=tag))
+        if category:
+            queryset = queryset.filter(
+                Q(category__slug=category) | Q(category__name__iexact=category)
+            )
+
+        return queryset
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
@@ -158,7 +194,9 @@ class PostViewSet(viewsets.ModelViewSet):
 
     def retrieve(self, request, *args, **kwargs):
         instance = self.get_object()
-        if instance.status == 'published':
+        viewer = request.user
+        is_author_view = viewer.is_authenticated and viewer.pk == instance.author_id
+        if instance.status == 'published' and not is_author_view:
             Post.objects.filter(pk=instance.pk).update(view_count=F('view_count') + 1)
             instance.refresh_from_db(fields=['view_count'])
 
@@ -207,6 +245,33 @@ class PostViewSet(viewsets.ModelViewSet):
 
         post.refresh_from_db(fields=['like_count'])
         return Response({'liked': liked, 'like_count': post.like_count})
+
+    @action(detail=True, methods=['post'], permission_classes=[IsPublicUser])
+    def bookmark(self, request, slug=None):
+        """Toggle bookmark for a published post."""
+        post = self.get_object()
+        if post.status != 'published':
+            return Response(
+                {'detail': 'Only published posts can be bookmarked.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        bookmark, created = Bookmark.objects.get_or_create(
+            user=request.user,
+            post=post,
+        )
+        if created:
+            bookmarked = True
+        else:
+            bookmarked = False
+            bookmark.delete()
+
+        return Response(
+            {
+                'bookmarked': bookmarked,
+                'bookmark_count': post.bookmarks.count(),
+            }
+        )
 
 
 class MyDraftsView(generics.ListAPIView):
@@ -291,9 +356,11 @@ class CategoryListView(generics.ListAPIView):
 
 
 class TagListView(generics.ListAPIView):
-    queryset = Tag.objects.all()
     serializer_class = TagSerializer
     pagination_class = None
+
+    def get_queryset(self):
+        return Tag.objects.order_by('name')
 
 
 class CategoryPostsView(generics.ListAPIView):

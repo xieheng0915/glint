@@ -19,9 +19,21 @@ export function PostGrid({ posts, tone = 'day', variant = 'default' }: PostGridP
   }
 
   return (
-    <div className="gap-7 [column-fill:_balance] [column-width:18rem]">
+    <div
+      className={
+        variant === 'coverOnly'
+          ? 'w-full columns-[clamp(8.5rem,12vw,10.75rem)] gap-[clamp(0.75rem,1.3vw,1rem)]'
+          : 'grid w-full items-start gap-[clamp(1rem,1.8vw,1.5rem)] [grid-template-columns:repeat(auto-fit,minmax(clamp(12rem,18vw,16rem),1fr))]'
+      }
+    >
       {posts.map((post) => (
-        <PostCard key={post.id} post={post} tone={tone} variant={variant} />
+        <PostCard
+          key={post.id}
+          post={post}
+          tone={tone}
+          variant={variant}
+          className={variant === 'coverOnly' ? 'mb-[clamp(0.75rem,1.3vw,1rem)] break-inside-avoid' : undefined}
+        />
       ))}
     </div>
   );

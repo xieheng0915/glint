@@ -140,14 +140,13 @@ export function ProfileSettingsPage() {
     <main
       className={cn(
         'min-h-[calc(100vh-5rem)] px-8 py-10',
-        isNight ? 'text-white' : '',
+        isNight ? 'glint-night-page text-white' : '',
       )}
       style={{
-        backgroundImage: `${
-          isNight
-            ? 'linear-gradient(90deg, rgba(13, 10, 21, 0.94), rgba(24, 18, 35, 0.86))'
-            : 'linear-gradient(90deg, rgba(251, 249, 253, 0.76), rgba(255, 255, 255, 0.58))'
-        }, url(${templateImage})`,
+        backgroundColor: isNight ? '#0f0b17' : undefined,
+        backgroundImage: isNight
+          ? 'linear-gradient(90deg, rgba(13, 10, 21, 0.98), rgba(18, 13, 27, 0.96))'
+          : `linear-gradient(90deg, rgba(251, 249, 253, 0.76), rgba(255, 255, 255, 0.58)), url(${templateImage})`,
         backgroundPosition: 'center',
         backgroundSize: 'cover',
         fontFamily: language === 'zh' ? brandFont : undefined,

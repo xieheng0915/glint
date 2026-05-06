@@ -1,9 +1,14 @@
 'use client';
 
-import { Loader2 } from 'lucide-react';
+import { Camera, Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { PostGrid } from '@/components/posts/PostGrid';
 import { Avatar } from '@/components/ui/Avatar';
 import { ErrorState } from '@/components/ui/StatusState';
@@ -14,6 +19,7 @@ import {
   getCurrentUser,
   getMyPosts,
   getStoredAccessToken,
+  updateProfile,
   type ManagedPost,
   type PostCard,
 } from '@/lib/api';
@@ -37,6 +43,9 @@ const copy = {
     authTitle: '需要登录',
     authMessage: '登录后可以查看自己的个人主页。',
     goHome: '返回首页',
+    avatar: '头像',
+    uploadAvatar: '上传头像',
+    avatarSaved: '头像已更新。',
   },
   en: {
     title: 'My profile',
@@ -53,6 +62,9 @@ const copy = {
     authTitle: 'Sign in required',
     authMessage: 'Sign in to view your profile.',
     goHome: 'Back home',
+    avatar: 'Avatar',
+    uploadAvatar: 'Upload avatar',
+    avatarSaved: 'Avatar updated.',
   },
 };
 
@@ -63,6 +75,7 @@ function toPostCard(post: ManagedPost): PostCard {
     title: post.title,
     excerpt: post.excerpt,
     cover_image: post.cover_image,
+    cover_media_type: post.cover_media_type,
     cover_aspect_ratio: post.cover_aspect_ratio,
     author: {
       id: '',
@@ -73,6 +86,7 @@ function toPostCard(post: ManagedPost): PostCard {
     category: post.category,
     view_count: post.view_count,
     like_count: post.like_count,
+    bookmark_count: post.bookmark_count,
     published_at: post.published_at ?? post.updated_at,
   };
 }
@@ -85,6 +99,7 @@ export function MyProfilePage() {
   const isNight = theme === 'night';
   const templateImage = getTemplateImage(template);
   const [hasToken, setHasToken] = useState(false);
+  const [savedMessage, setSavedMessage] = useState<string | null>(null);
 
   useEffect(() => {
     setHasToken(Boolean(getStoredAccessToken()));
@@ -138,18 +153,40 @@ export function MyProfilePage() {
       : toPostCard(post).author,
   }));
 
+  const avatarMutation = useMutation({
+    mutationFn: (file: File) => {
+      const body = new FormData();
+      body.append('avatar', file);
+      return updateProfile(body);
+    },
+    onSuccess: (user) => {
+      setSavedMessage(text.avatarSaved);
+      queryClient.setQueryData(['current-user'], user);
+      queryClient.invalidateQueries({ queryKey: ['current-user'] });
+      queryClient.invalidateQueries({ queryKey: ['my-posts'] });
+    },
+  });
+
+  function uploadAvatar(files: FileList | null) {
+    const file = files?.[0];
+    if (!file) return;
+
+    setSavedMessage(null);
+    avatarMutation.reset();
+    avatarMutation.mutate(file);
+  }
+
   return (
     <main
       className={cn(
         'min-h-[calc(100vh-5rem)] px-8 py-10',
-        isNight ? 'text-white' : '',
+        isNight ? 'glint-night-page text-white' : '',
       )}
       style={{
-        backgroundImage: `${
-          isNight
-            ? 'linear-gradient(90deg, rgba(13, 10, 21, 0.94), rgba(24, 18, 35, 0.86))'
-            : 'linear-gradient(90deg, rgba(251, 249, 253, 0.76), rgba(255, 255, 255, 0.58))'
-        }, url(${templateImage})`,
+        backgroundColor: isNight ? '#0f0b17' : undefined,
+        backgroundImage: isNight
+          ? 'linear-gradient(90deg, rgba(13, 10, 21, 0.98), rgba(18, 13, 27, 0.96))'
+          : `linear-gradient(90deg, rgba(251, 249, 253, 0.76), rgba(255, 255, 255, 0.58)), url(${templateImage})`,
         backgroundPosition: 'center',
         backgroundSize: 'cover',
         fontFamily: language === 'zh' ? brandFont : undefined,
@@ -191,12 +228,41 @@ export function MyProfilePage() {
               )}
             >
               <div className="flex items-center gap-6">
-                <Avatar
-                  alt={currentUser.username}
-                  src={currentUser.avatar}
-                  size="lg"
-                  className={isNight ? 'ring-white/20' : ''}
-                />
+                <div className="flex shrink-0 flex-col items-center gap-3">
+                  <Avatar
+                    alt={currentUser.username}
+                    src={currentUser.avatar}
+                    size="lg"
+                    className={isNight ? 'ring-white/20' : ''}
+                  />
+                  <label
+                    className={cn(
+                      'inline-flex h-9 cursor-pointer items-center rounded-full border px-4 text-xs font-medium transition',
+                      avatarMutation.isPending ? 'cursor-wait opacity-70' : '',
+                      isNight
+                        ? 'border-white/15 bg-white/10 text-white hover:border-white/35'
+                        : 'border-[#d7cbe7] bg-white/70 text-[#5d4d76] hover:border-[#bba8d9]',
+                    )}
+                  >
+                    {avatarMutation.isPending ? (
+                      <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Camera className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    {text.uploadAvatar}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="sr-only"
+                      onChange={(event) => {
+                        uploadAvatar(event.currentTarget.files);
+                        event.currentTarget.value = '';
+                      }}
+                      disabled={avatarMutation.isPending}
+                      aria-label={text.avatar}
+                    />
+                  </label>
+                </div>
                 <div className="min-w-0 flex-1">
                   <p className={cn('text-sm font-medium', isNight ? 'text-white/60' : 'text-[#9b8ab9]')}>
                     {text.title}
@@ -214,6 +280,21 @@ export function MyProfilePage() {
                   </p>
                 </div>
               </div>
+
+              {avatarMutation.isError ? (
+                <div className="mt-5">
+                  <ErrorState
+                    title="Avatar could not be uploaded"
+                    message={getApiErrorMessage(avatarMutation.error)}
+                  />
+                </div>
+              ) : null}
+
+              {savedMessage ? (
+                <div className="mt-5 rounded-[8px] border border-[#dcebdc] bg-[#f7fff8] px-4 py-3 text-sm text-[#4f7a58]">
+                  {savedMessage}
+                </div>
+              ) : null}
 
               <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2">
                 {[

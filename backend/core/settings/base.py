@@ -7,6 +7,7 @@ import environ
 import sentry_sdk
 from sentry_sdk.integrations.django import DjangoIntegration
 from sentry_sdk.integrations.celery import CeleryIntegration
+from django.urls import reverse_lazy
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
@@ -127,7 +128,7 @@ AUTH_USER_MODEL = 'users.User'
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
     {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
-     'OPTIONS': {'min_length': 10}},
+     'OPTIONS': {'min_length': 12}},
     {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator'},
     {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
 ]
@@ -257,8 +258,167 @@ if SENTRY_DSN:
 UNFOLD = {
     'SITE_TITLE': 'Glint Admin',
     'SITE_HEADER': 'Glint',
+    'SITE_ICON': f'{STATIC_URL}glint/icon.svg',
+    'SITE_FAVICONS': [
+        {
+            'rel': 'icon',
+            'href': f'{STATIC_URL}glint/icon.svg',
+            'type': 'image/svg+xml',
+        },
+    ],
+    'STYLES': [
+        f'{STATIC_URL}glint/admin.css',
+    ],
     'SHOW_HISTORY': True,
     'SHOW_VIEW_ON_SITE': True,
+    'SIDEBAR': {
+        'show_search': True,
+        'command_search': True,
+        'show_all_applications': False,
+        'navigation': [
+            {
+                'title': '内容管理',
+                'separator': True,
+                'items': [
+                    {
+                        'title': '帖子',
+                        'icon': 'article',
+                        'link': reverse_lazy('admin:posts_post_changelist'),
+                    },
+                    {
+                        'title': '标签',
+                        'icon': 'sell',
+                        'link': reverse_lazy('admin:posts_tag_changelist'),
+                    },
+                    {
+                        'title': '分类',
+                        'icon': 'category',
+                        'link': reverse_lazy('admin:posts_category_changelist'),
+                    },
+                    {
+                        'title': '评论',
+                        'icon': 'forum',
+                        'link': reverse_lazy('admin:posts_comment_changelist'),
+                    },
+                    {
+                        'title': '媒体',
+                        'icon': 'perm_media',
+                        'link': reverse_lazy('admin:media_app_media_changelist'),
+                    },
+                ],
+            },
+            {
+                'title': '用户与权限',
+                'separator': True,
+                'items': [
+                    {
+                        'title': '用户',
+                        'icon': 'group',
+                        'link': reverse_lazy('admin:users_user_changelist'),
+                    },
+                    {
+                        'title': '关注关系',
+                        'icon': 'person_add',
+                        'link': reverse_lazy('admin:users_follow_changelist'),
+                    },
+                    {
+                        'title': '权限组',
+                        'icon': 'admin_panel_settings',
+                        'link': reverse_lazy('admin:auth_group_changelist'),
+                    },
+                ],
+            },
+            {
+                'title': '数据看板',
+                'separator': True,
+                'items': [
+                    {
+                        'title': '用户数据',
+                        'icon': 'monitoring',
+                        'link': reverse_lazy('admin:users_user_changelist'),
+                    },
+                    {
+                        'title': '帖子数据',
+                        'icon': 'query_stats',
+                        'link': reverse_lazy('admin:posts_post_changelist'),
+                    },
+                    {
+                        'title': '点赞明细',
+                        'icon': 'favorite',
+                        'link': reverse_lazy('admin:posts_like_changelist'),
+                    },
+                    {
+                        'title': '收藏明细',
+                        'icon': 'star',
+                        'link': reverse_lazy('admin:posts_bookmark_changelist'),
+                    },
+                ],
+            },
+            {
+                'title': '模板',
+                'separator': True,
+                'items': [
+                    {
+                        'title': '全局模板',
+                        'icon': 'wallpaper',
+                        'link': reverse_lazy('admin:users_globaltemplate_changelist'),
+                    },
+                    {
+                        'title': '用户模板',
+                        'icon': 'image',
+                        'link': reverse_lazy('admin:users_usertemplate_changelist'),
+                    },
+                ],
+            },
+            {
+                'title': '访问审计',
+                'separator': True,
+                'items': [
+                    {
+                        'title': '访问尝试',
+                        'icon': 'login',
+                        'link': reverse_lazy('admin:axes_accessattempt_changelist'),
+                    },
+                    {
+                        'title': '访问失败',
+                        'icon': 'report',
+                        'link': reverse_lazy('admin:axes_accessfailurelog_changelist'),
+                    },
+                    {
+                        'title': '后台操作日志',
+                        'icon': 'history',
+                        'link': reverse_lazy('admin:admin_logentry_changelist'),
+                    },
+                ],
+            },
+            {
+                'title': '定期任务',
+                'separator': True,
+                'items': [
+                    {
+                        'title': '自动归档策略',
+                        'icon': 'archive',
+                        'link': reverse_lazy('admin:posts_autoarchivepolicy_changelist'),
+                    },
+                    {
+                        'title': 'Celery 任务',
+                        'icon': 'schedule',
+                        'link': reverse_lazy('admin:django_celery_beat_periodictask_changelist'),
+                    },
+                    {
+                        'title': 'Crontab 计划',
+                        'icon': 'calendar_month',
+                        'link': reverse_lazy('admin:django_celery_beat_crontabschedule_changelist'),
+                    },
+                    {
+                        'title': '间隔计划',
+                        'icon': 'timer',
+                        'link': reverse_lazy('admin:django_celery_beat_intervalschedule_changelist'),
+                    },
+                ],
+            },
+        ],
+    },
     'COLORS': {
         'primary': {
             '50': '250 245 255',

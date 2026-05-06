@@ -97,6 +97,47 @@ class Post(models.Model):
         return self.title
 
 
+class AutoArchivePolicy(models.Model):
+    """定期归档已发布帖子的策略"""
+
+    RUN_DAILY = 'daily'
+    RUN_WEEKLY = 'weekly'
+    RUN_MONTHLY = 'monthly'
+    RUN_EVERY_CHOICES = [
+        (RUN_DAILY, '每天'),
+        (RUN_WEEKLY, '每周'),
+        (RUN_MONTHLY, '每月'),
+    ]
+
+    name = models.CharField(max_length=80, unique=True)
+    enabled = models.BooleanField(default=False)
+    older_than_days = models.PositiveIntegerField(default=30)
+    run_every = models.CharField(
+        max_length=12,
+        choices=RUN_EVERY_CHOICES,
+        default=RUN_WEEKLY,
+    )
+    run_hour = models.PositiveSmallIntegerField(default=3)
+    run_minute = models.PositiveSmallIntegerField(default=0)
+    periodic_task = models.OneToOneField(
+        'django_celery_beat.PeriodicTask',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name='auto_archive_policy',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['name']
+        verbose_name_plural = 'auto archive policies'
+
+    def __str__(self):
+        return self.name
+
+
 class Like(models.Model):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
@@ -108,6 +149,22 @@ class Like(models.Model):
     class Meta:
         unique_together = [['user', 'post']]
         indexes = [models.Index(fields=['post', '-created_at'])]
+
+
+class Bookmark(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name='bookmarks'
+    )
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name='bookmarks')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = [['user', 'post']]
+        indexes = [
+            models.Index(fields=['post', '-created_at'], name='posts_bookm_post_id_f4a9d2_idx'),
+            models.Index(fields=['user', '-created_at'], name='posts_bookm_user_id_2c9b60_idx'),
+        ]
 
 
 class Comment(models.Model):
