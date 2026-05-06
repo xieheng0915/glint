@@ -1,0 +1,12 @@
+#nav-sidebar #site-name,
+#nav-sidebar #site-name a {
+  font-size: 1.55rem;
+  font-weight: 700;
+  line-height: 38px;
+  letter-spacing: 0;
+}
+
+#nav-sidebar #site-name a {
+  display: inline-flex;
+  align-items: center;
+}

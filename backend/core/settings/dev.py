@@ -33,7 +33,7 @@ CORS_ALLOWED_ORIGINS += [
 ]
 
 # Django admin/API 在非 localhost 域名下提交表单时需要通过 CSRF Origin 校验。
-# 如果 tunnel 域名变了，优先用环境变量 CSRF_TRUSTED_ORIGINS 覆盖这里。
+# 如果 tunnel 域名变了，优先更新 .env 里的 CSRF_TRUSTED_ORIGINS。
 CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=[
     'http://localhost:3000',
     'http://127.0.0.1:3000',

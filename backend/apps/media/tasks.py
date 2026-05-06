@@ -1,4 +1,5 @@
 """媒体处理 Celery 任务"""
+import logging
 import subprocess
 import tempfile
 from pathlib import Path
@@ -10,6 +11,8 @@ from PIL import Image
 import io
 
 from .models import Media
+
+logger = logging.getLogger(__name__)
 
 
 @shared_task
@@ -59,7 +62,11 @@ def process_image(media_id):
 
 @shared_task
 def process_video(media_id):
-    """视频转码 - 利用 GPU 加速 (NVENC)"""
+    """生成视频预览产物。
+
+    本地开发环境不一定有 CUDA/NVENC, 所以先尝试硬件编码, 再回退到 CPU。
+    即使转码失败, 也保留原始视频可播放, 避免上传成功但帖子没有内容。
+    """
     media = Media.objects.get(id=media_id)
     media.status = 'processing'
     media.save(update_fields=['status'])
@@ -76,27 +83,26 @@ def process_video(media_id):
                  open(input_path, 'wb') as dst:
                 dst.write(src.read())
 
-            # 用 NVIDIA NVENC 硬件编码 (这台 NVIDIA station 优势)
-            # 如果没有 GPU, 改成 -c:v libx264
-            subprocess.run([
-                'ffmpeg', '-y',
-                '-i', str(input_path),
-                '-c:v', 'h264_nvenc',  # NVENC GPU 编码
-                '-preset', 'p4',
-                '-vf', 'scale=1280:720:force_original_aspect_ratio=decrease',
-                '-c:a', 'aac',
-                '-b:a', '128k',
-                str(output_720p),
-            ], check=True)
+            variants = {}
+            processing_warnings = []
 
-            # 截首帧做封面
-            subprocess.run([
+            # 截首帧做封面。这个不依赖 GPU, 应优先保证首页有可用 cover。
+            thumbnail_result = subprocess.run([
                 'ffmpeg', '-y',
                 '-i', str(input_path),
                 '-vframes', '1',
                 '-q:v', '2',
                 str(thumbnail),
-            ], check=True)
+            ], capture_output=True, text=True)
+            if thumbnail_result.returncode == 0 and thumbnail.exists():
+                with open(thumbnail, 'rb') as f:
+                    path = f'media-variants/{media.id}/thumbnail.jpg'
+                    saved = default_storage.save(path, ContentFile(f.read()))
+                    variants['thumbnail'] = default_storage.url(saved)
+            else:
+                processing_warnings.append(
+                    thumbnail_result.stderr.strip() or 'thumbnail generation failed'
+                )
 
             # 用 ffprobe 拿时长
             result = subprocess.run([
@@ -104,27 +110,82 @@ def process_video(media_id):
                 '-show_entries', 'format=duration',
                 '-of', 'default=noprint_wrappers=1:nokey=1',
                 str(input_path),
-            ], capture_output=True, text=True, check=True)
-            media.duration = float(result.stdout.strip())
+            ], capture_output=True, text=True)
+            if result.returncode == 0 and result.stdout.strip():
+                media.duration = float(result.stdout.strip())
 
-            # 上传产物到 storage
-            variants = {}
-            with open(output_720p, 'rb') as f:
-                path = f'media-variants/{media.id}/720p.mp4'
-                saved = default_storage.save(path, ContentFile(f.read()))
-                variants['video_720p'] = default_storage.url(saved)
+            dimensions = subprocess.run([
+                'ffprobe', '-v', 'error',
+                '-select_streams', 'v:0',
+                '-show_entries', 'stream=width,height',
+                '-of', 'csv=p=0:s=x',
+                str(input_path),
+            ], capture_output=True, text=True)
+            if dimensions.returncode == 0 and 'x' in dimensions.stdout:
+                width, height = dimensions.stdout.strip().split('x', 1)
+                media.width = int(width)
+                media.height = int(height)
 
-            with open(thumbnail, 'rb') as f:
-                path = f'media-variants/{media.id}/thumbnail.jpg'
-                saved = default_storage.save(path, ContentFile(f.read()))
-                variants['thumbnail'] = default_storage.url(saved)
+            transcode_commands = [
+                (
+                    'h264_nvenc',
+                    [
+                        'ffmpeg', '-y',
+                        '-i', str(input_path),
+                        '-c:v', 'h264_nvenc',
+                        '-preset', 'p4',
+                        '-vf', 'scale=1280:720:force_original_aspect_ratio=decrease:force_divisible_by=2',
+                        '-c:a', 'aac',
+                        '-b:a', '128k',
+                        str(output_720p),
+                    ],
+                ),
+                (
+                    'libx264',
+                    [
+                        'ffmpeg', '-y',
+                        '-i', str(input_path),
+                        '-c:v', 'libx264',
+                        '-preset', 'veryfast',
+                        '-crf', '23',
+                        '-vf', 'scale=1280:720:force_original_aspect_ratio=decrease:force_divisible_by=2',
+                        '-c:a', 'aac',
+                        '-b:a', '128k',
+                        str(output_720p),
+                    ],
+                ),
+            ]
+
+            for encoder, command in transcode_commands:
+                transcode_result = subprocess.run(command, capture_output=True, text=True)
+                if transcode_result.returncode == 0 and output_720p.exists():
+                    with open(output_720p, 'rb') as f:
+                        path = f'media-variants/{media.id}/720p.mp4'
+                        saved = default_storage.save(path, ContentFile(f.read()))
+                        variants['video_720p'] = default_storage.url(saved)
+                    break
+
+                processing_warnings.append(
+                    f'{encoder}: {transcode_result.stderr.strip()}'
+                )
+                logger.warning(
+                    'Video transcode with %s failed for media %s',
+                    encoder,
+                    media.id,
+                )
 
             media.variants = variants
             media.status = 'ready'
+            media.error_message = (
+                ''
+                if variants.get('video_720p') or variants.get('thumbnail')
+                else '\n'.join(processing_warnings)[:2000]
+            )
             media.save()
 
     except Exception as e:
-        media.status = 'failed'
+        # 保留原始视频作为可用资源, 不让帖子因为后处理失败变成空白。
+        media.status = 'ready'
         media.error_message = str(e)
         media.save()
-        raise
+        logger.exception('Video processing failed for media %s', media.id)

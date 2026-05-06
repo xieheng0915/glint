@@ -1,0 +1,203 @@
+@import "tailwindcss";
+
+:root {
+  --background: #fbf9fd;
+  --foreground: #24212d;
+  --muted: #777184;
+  --panel: rgba(255, 255, 255, 0.82);
+  --line: rgba(121, 111, 146, 0.18);
+  --accent: #7d5cc6;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 360px;
+  background: var(--background);
+}
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(circle at top left, rgba(212, 200, 239, 0.3), transparent 30rem),
+    linear-gradient(90deg, rgba(245, 241, 250, 0.92), rgba(255, 255, 255, 0.98));
+  color: var(--foreground);
+  font-family:
+    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+  min-height: 100vh;
+}
+
+html[data-glint-theme="night"] {
+  background: #0f0b17;
+}
+
+body[data-glint-theme="night"] {
+  background:
+    linear-gradient(90deg, rgba(13, 10, 21, 0.96), rgba(24, 18, 35, 0.92));
+  color: #ffffff;
+}
+
+body[data-glint-language="zh"] {
+  font-family: "AR PL UKai CN", "AR PL UKai TW", "Kaiti SC", "KaiTi", "STKaiti", "BiauKai", "DFKai-SB", serif;
+}
+
+body[data-glint-language="en"] {
+  font-family: "Cormorant Garamond", "Iowan Old Style", Georgia, "AR PL UKai CN", "AR PL UKai TW", "Kaiti SC", "KaiTi", "STKaiti", serif;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+::selection {
+  background: rgba(125, 92, 198, 0.22);
+}
+
+.glint-panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: 0 24px 70px rgba(79, 62, 104, 0.09);
+  backdrop-filter: blur(20px);
+}
+
+.glint-night-menu {
+  background: rgba(15, 11, 23, 0.96);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.42);
+}
+
+html[data-glint-theme="night"] .glint-app-header,
+body[data-glint-theme="night"] .glint-app-header {
+  background-color: rgba(19, 16, 27, 0.94) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  color: #ffffff !important;
+}
+
+html[data-glint-theme="night"] .glint-app-header [class*="bg-white"],
+html[data-glint-theme="night"] .glint-app-header [class*="bg-[#f"],
+html[data-glint-theme="night"] .glint-app-header [class*="bg-[#e"],
+html[data-glint-theme="night"] .glint-app-header [class*="bg-[#d"],
+body[data-glint-theme="night"] .glint-app-header [class*="bg-white"],
+body[data-glint-theme="night"] .glint-app-header [class*="bg-[#f"],
+body[data-glint-theme="night"] .glint-app-header [class*="bg-[#e"],
+body[data-glint-theme="night"] .glint-app-header [class*="bg-[#d"] {
+  background-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+html[data-glint-theme="night"] .glint-app-header [class*="border-[#"],
+body[data-glint-theme="night"] .glint-app-header [class*="border-[#"] {
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+html[data-glint-theme="night"] .glint-app-header [class*="text-[#"],
+body[data-glint-theme="night"] .glint-app-header [class*="text-[#"] {
+  color: #ffffff !important;
+}
+
+html[data-glint-theme="night"] .glint-app-header input,
+body[data-glint-theme="night"] .glint-app-header input {
+  color: #ffffff !important;
+  caret-color: #bfa6ff;
+}
+
+html[data-glint-theme="night"] .glint-app-header input::placeholder,
+body[data-glint-theme="night"] .glint-app-header input::placeholder {
+  color: rgba(255, 255, 255, 0.48) !important;
+}
+
+.glint-night-page {
+  background: #0f0b17;
+  color: #ffffff;
+  color-scheme: dark;
+}
+
+.glint-night-page .glint-panel {
+  background: rgba(15, 11, 23, 0.92);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.38);
+}
+
+.glint-night-page [class*="bg-white"],
+.glint-night-page [class*="bg-[#f"],
+.glint-night-page [class*="bg-[#e"],
+.glint-night-page [class*="bg-[#d"] {
+  background-color: rgba(25, 19, 37, 0.92) !important;
+}
+
+.glint-night-page [class*="border-[#"] {
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+.glint-night-page [class*="text-[#"] {
+  color: #ffffff !important;
+}
+
+.glint-night-page h1,
+.glint-night-page h2,
+.glint-night-page h3,
+.glint-night-page strong,
+.glint-night-page [class*="font-semibold"] {
+  color: #ffffff;
+}
+
+.glint-night-page input,
+.glint-night-page select,
+.glint-night-page textarea {
+  background-color: rgba(25, 19, 37, 0.92) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  color: #ffffff !important;
+  caret-color: #bfa6ff;
+}
+
+.glint-night-page input::placeholder,
+.glint-night-page textarea::placeholder {
+  color: rgba(255, 255, 255, 0.44);
+}
+
+.glint-longform-page,
+.glint-longform-page *:not(option) {
+  color: #ffffff !important;
+}
+
+.glint-longform-page input,
+.glint-longform-page textarea,
+.glint-longform-page select {
+  background-color: rgba(15, 11, 23, 0.86) !important;
+  color: #ffffff !important;
+}
+
+.glint-longform-page input::placeholder,
+.glint-longform-page textarea::placeholder {
+  color: rgba(255, 255, 255, 0.58) !important;
+}
+
+.glint-scrollbar {
+  scrollbar-color: rgba(125, 92, 198, 0.35) transparent;
+  scrollbar-width: thin;
+}
+
+.glint-scrollbar::-webkit-scrollbar {
+  height: 10px;
+  width: 10px;
+}
+
+.glint-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(125, 92, 198, 0.35);
+  border-radius: 999px;
+}
