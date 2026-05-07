@@ -14,6 +14,7 @@ from prometheus_client import Gauge
 logger = logging.getLogger(__name__)
 
 _REGISTERED = False
+BUILT_IN_STANDARD_TEMPLATE_COUNT = 2
 
 
 def _model(app_label, model_name):
@@ -61,6 +62,14 @@ def _recent_count(app_label, model_name, date_field, **filters):
 def _set_count_function(gauge, label_values, app_label, model_name, **filters):
     gauge.labels(*label_values).set_function(
         lambda: _count(app_label, model_name, **filters),
+    )
+
+
+def _active_standard_template_count():
+    return BUILT_IN_STANDARD_TEMPLATE_COUNT + _count(
+        'users',
+        'GlobalTemplate',
+        is_active=True,
     )
 
 
@@ -141,6 +150,18 @@ def register_business_metrics():
     )
     templates_count.labels('user', 'all').set_function(
         lambda: _count('users', 'UserTemplate'),
+    )
+    templates_count.labels('personal', 'all').set_function(
+        lambda: _count('users', 'UserTemplate'),
+    )
+    templates_count.labels('built_in', 'active').set_function(
+        lambda: BUILT_IN_STANDARD_TEMPLATE_COUNT,
+    )
+    templates_count.labels('standard', 'active').set_function(
+        _active_standard_template_count,
+    )
+    templates_count.labels('all', 'active').set_function(
+        lambda: _active_standard_template_count() + _count('users', 'UserTemplate'),
     )
     templates_count.labels('global', 'active').set_function(
         lambda: _count('users', 'GlobalTemplate', is_active=True),
