@@ -9,6 +9,7 @@ from drf_spectacular.views import (
     SpectacularSwaggerView,
     SpectacularRedocView,
 )
+from apps.common import views as common_views
 from apps.posts import views as post_views
 from apps.users import views as user_views
 
@@ -18,6 +19,7 @@ urlpatterns = [
 
     # API
     path('api/v1/', include([
+        path('health/', common_views.health, name='health'),
         path('auth/', include('apps.users.auth_urls')),
         path('users/', include('apps.users.urls')),
         path('me/profile/', user_views.ProfileView.as_view(), name='me-profile'),
