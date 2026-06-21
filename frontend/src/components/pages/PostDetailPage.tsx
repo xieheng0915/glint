@@ -274,6 +274,7 @@ export function PostDetailPage({ slug }: PostDetailPageProps) {
   const isNight = theme === 'night';
   const [commentText, setCommentText] = useState('');
   const [activeMediaIndex, setActiveMediaIndex] = useState(0);
+  const [actionBarHidden, setActionBarHidden] = useState(false);
   const [hasToken, setHasToken] = useState(false);
   const pageStyle = {
     backgroundColor: isNight ? '#0f0b17' : undefined,
@@ -353,7 +354,7 @@ export function PostDetailPage({ slug }: PostDetailPageProps) {
     return (
       <main
         className={cn(
-          'mx-auto min-h-[calc(100vh-5rem)] min-w-[1024px] max-w-[1500px] px-8 py-10',
+          'mx-auto min-h-[calc(100vh-5rem)] xl:min-w-[1024px] max-w-[1500px] px-4 py-6 md:px-8 md:py-10',
           isNight ? 'glint-night-page text-white' : '',
         )}
         style={pageStyle}
@@ -367,7 +368,7 @@ export function PostDetailPage({ slug }: PostDetailPageProps) {
     return (
       <main
         className={cn(
-          'mx-auto min-h-[calc(100vh-5rem)] min-w-[1024px] max-w-[1500px] px-8 py-10',
+          'mx-auto min-h-[calc(100vh-5rem)] xl:min-w-[1024px] max-w-[1500px] px-4 py-6 md:px-8 md:py-10',
           isNight ? 'glint-night-page text-white' : '',
         )}
         style={pageStyle}
@@ -450,15 +451,20 @@ export function PostDetailPage({ slug }: PostDetailPageProps) {
     return (
       <main
         className={cn(
-          'mx-auto grid min-h-[calc(100vh-5rem)] min-w-[1320px] max-w-[1700px] grid-cols-[320px_minmax(0,700px)_320px] gap-16 px-10 py-11',
+          'mx-auto grid min-h-[calc(100vh-5rem)] xl:min-w-[1320px] max-w-[1700px] grid-cols-1 xl:grid-cols-[320px_minmax(0,700px)_320px] gap-6 lg:gap-16 px-4 py-6 md:px-10 md:py-11',
           isNight ? 'glint-night-page text-white' : '',
         )}
         style={pageStyle}
       >
-        <aside className="sticky top-36 flex h-[calc(100vh-9rem)] items-center justify-center">
+        <aside
+          className={cn(
+            'fixed left-2 top-1/2 z-40 -translate-y-1/2 items-center justify-center xl:sticky xl:left-auto xl:top-36 xl:translate-y-0 xl:h-[calc(100vh-9rem)]',
+            actionBarHidden ? 'hidden xl:flex' : 'flex',
+          )}
+        >
           <div
             className={cn(
-              'flex w-[68px] flex-col items-center gap-5 rounded-[8px] border py-6 shadow-[0_22px_64px_rgba(68,54,86,0.12)]',
+              'flex w-[56px] xl:w-[68px] flex-col items-center gap-4 xl:gap-5 rounded-[8px] border py-4 xl:py-6 shadow-[0_22px_64px_rgba(68,54,86,0.12)]',
               isNight
                 ? 'border-white/[0.12] bg-[#15111f]/92 text-white/74'
                 : 'border-[#e9e2ef] bg-white/88 text-[#6f6878]',
@@ -500,8 +506,36 @@ export function PostDetailPage({ slug }: PostDetailPageProps) {
               <Share2 className="h-6 w-6" aria-hidden="true" />
               <span className="text-xs">分享</span>
             </button>
+            <button
+              type="button"
+              onClick={() => setActionBarHidden(true)}
+              className={cn(
+                'mt-1 flex flex-col items-center gap-1 border-t pt-3 transition hover:text-[#7352bb] xl:hidden',
+                isNight ? 'border-white/[0.12]' : 'border-[#e9e2ef]',
+              )}
+              aria-label="隐藏操作栏"
+            >
+              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+              <span className="text-xs">隐藏</span>
+            </button>
           </div>
         </aside>
+
+        {actionBarHidden ? (
+          <button
+            type="button"
+            onClick={() => setActionBarHidden(false)}
+            className={cn(
+              'fixed left-0 top-1/2 z-40 flex h-12 w-7 -translate-y-1/2 items-center justify-center rounded-r-full border shadow-[0_16px_40px_rgba(68,54,86,0.14)] transition xl:hidden',
+              isNight
+                ? 'border-white/[0.14] bg-[#191325]/90 text-white hover:bg-[#241b38]'
+                : 'border-[#dfd5ea] bg-white/90 text-[#514164] hover:bg-white',
+            )}
+            aria-label="显示操作栏"
+          >
+            <ChevronRight className="h-5 w-5" aria-hidden="true" />
+          </button>
+        ) : null}
 
         <article className="min-w-0 pb-20">
           <header className="pt-5">
@@ -784,7 +818,7 @@ export function PostDetailPage({ slug }: PostDetailPageProps) {
           </section>
         </article>
 
-        <aside className="sticky top-32 h-[calc(100vh-7rem)] min-h-[620px]">
+        <aside className="xl:sticky top-32 xl:h-[calc(100vh-7rem)] xl:min-h-[620px]">
           <div className="flex h-full flex-col gap-8">
             <div
               className={cn(
@@ -863,13 +897,13 @@ export function PostDetailPage({ slug }: PostDetailPageProps) {
   return (
     <main
       className={cn(
-        'mx-auto grid min-h-[calc(100vh-5rem)] min-w-[1024px] max-w-[1880px] grid-cols-[minmax(96px,12vw)_minmax(480px,1fr)_230px_84px_430px] gap-6 px-6 py-8',
+        'mx-auto grid min-h-[calc(100vh-5rem)] xl:min-w-[1024px] max-w-[1880px] grid-cols-1 xl:grid-cols-[minmax(96px,12vw)_minmax(480px,1fr)_230px_84px_430px] gap-4 md:gap-6 px-4 py-6 md:px-6 md:py-8',
         isNight ? 'glint-night-page text-white' : '',
       )}
       style={pageStyle}
     >
-      <aside className="sticky top-28 flex h-[calc(100vh-8rem)] min-h-[640px] flex-col items-center">
-        <div className="flex flex-1 items-center">
+      <aside className="xl:sticky top-28 flex xl:h-[calc(100vh-8rem)] xl:min-h-[640px] flex-col items-center">
+        <div className="hidden flex-1 items-center xl:flex">
           {mediaItems.length > 1 ? (
             <button
               type="button"
@@ -907,7 +941,7 @@ export function PostDetailPage({ slug }: PostDetailPageProps) {
         </button>
       </aside>
 
-      <section className="sticky top-28 h-[calc(100vh-8rem)] min-h-[640px]">
+      <section className="xl:sticky top-28 h-[60vh] xl:h-[calc(100vh-8rem)] min-h-[360px] xl:min-h-[640px]">
         <div
           className="relative flex h-full items-center justify-center overflow-visible rounded-[8px]"
         >
@@ -958,8 +992,8 @@ export function PostDetailPage({ slug }: PostDetailPageProps) {
 
       </section>
 
-      <aside className="sticky top-28 h-[calc(100vh-8rem)] min-h-[640px] overflow-hidden">
-        <div className="glint-scrollbar h-full space-y-5 overflow-auto pr-1">
+      <aside className="xl:sticky top-28 h-auto xl:h-[calc(100vh-8rem)] xl:min-h-[640px] overflow-visible xl:overflow-hidden">
+        <div className="glint-scrollbar h-full space-y-5 overflow-visible pr-1 xl:overflow-auto">
           {otherMediaItems.length ? (
             otherMediaItems.map(({ item, index }) => (
               <button
@@ -1005,7 +1039,7 @@ export function PostDetailPage({ slug }: PostDetailPageProps) {
         </div>
       </aside>
 
-      <aside className="sticky top-28 flex h-[calc(100vh-8rem)] min-h-[640px] items-center justify-center">
+      <aside className="hidden xl:sticky top-28 xl:flex h-[calc(100vh-8rem)] min-h-[640px] items-center justify-center">
         {mediaItems.length > 1 ? (
           <button
             type="button"
@@ -1025,13 +1059,13 @@ export function PostDetailPage({ slug }: PostDetailPageProps) {
 
       <aside
         className={cn(
-          'sticky top-28 h-[calc(100vh-8rem)] min-h-[640px] overflow-hidden rounded-[8px] border shadow-[0_28px_80px_rgba(68,54,86,0.11)]',
+          'xl:sticky top-28 h-auto xl:h-[calc(100vh-8rem)] xl:min-h-[640px] overflow-visible xl:overflow-hidden rounded-[8px] border shadow-[0_28px_80px_rgba(68,54,86,0.11)]',
           isNight
             ? 'border-white/[0.12] bg-[#15111f]/95 text-white'
             : 'border-[#e9e2ef] bg-white/[0.85]',
         )}
       >
-        <div className="glint-scrollbar flex h-full flex-col overflow-auto px-10 py-9">
+        <div className="glint-scrollbar flex h-full flex-col overflow-visible xl:overflow-auto px-4 py-6 md:px-10 md:py-9">
           <h1
             className={cn(
               'text-[34px] font-semibold leading-tight tracking-normal',

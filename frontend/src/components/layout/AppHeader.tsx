@@ -171,8 +171,8 @@ export function AppHeader() {
             className={cn(
               'inline-block whitespace-nowrap tracking-normal',
               language === 'en'
-                ? 'text-[clamp(1.75rem,2.6vw,2.25rem)] font-semibold'
-                : 'text-[clamp(1.625rem,2.45vw,2.125rem)] font-normal',
+                ? 'text-[clamp(1.25rem,2.6vw,2.25rem)] font-semibold'
+                : 'text-[clamp(1.2rem,2.45vw,2.125rem)] font-normal',
               isNight ? 'text-white' : 'text-[#514164]',
             )}
             style={{

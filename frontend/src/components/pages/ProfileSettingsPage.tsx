@@ -139,7 +139,7 @@ export function ProfileSettingsPage() {
   return (
     <main
       className={cn(
-        'min-h-[calc(100vh-5rem)] px-8 py-10',
+        'min-h-[calc(100vh-5rem)] px-4 py-6 md:px-8 md:py-10',
         isNight ? 'glint-night-page text-white' : '',
       )}
       style={{
@@ -154,7 +154,7 @@ export function ProfileSettingsPage() {
     >
       <section
         className={cn(
-          'glint-panel mx-auto min-w-[1024px] max-w-[1180px] rounded-[8px] p-8',
+          'glint-panel mx-auto max-w-[1180px] rounded-[8px] p-4 md:p-8 xl:min-w-[1024px]',
           isNight ? 'border-white/12 bg-[#15111f]/72' : '',
         )}
       >

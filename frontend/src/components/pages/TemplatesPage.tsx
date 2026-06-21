@@ -241,7 +241,7 @@ export function TemplatesPage() {
   return (
     <main
       className={cn(
-        'mx-auto min-h-[calc(100vh-5rem)] min-w-[1024px] max-w-[1600px] px-8 py-10',
+        'mx-auto min-h-[calc(100vh-5rem)] max-w-[1600px] px-4 py-6 md:px-8 md:py-10 xl:min-w-[1024px]',
         isNight ? 'glint-night-page text-white' : 'text-[#2f2938]',
       )}
       style={{
@@ -270,7 +270,7 @@ export function TemplatesPage() {
 
       <section
         className={cn(
-          'glint-panel rounded-[8px] p-10',
+          'glint-panel rounded-[8px] p-4 md:p-10',
           isNight ? 'glint-night-menu border-white/12 text-white' : '',
         )}
       >
@@ -309,13 +309,13 @@ export function TemplatesPage() {
           >
             {text.standard}
           </h2>
-          <div className="grid grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">
             {standardTemplateOptions.map((option) => renderTemplateCard(option))}
           </div>
         </div>
 
         <div className="mt-12">
-          <div className="mb-4 flex items-end justify-between gap-6">
+          <div className="mb-4 flex flex-col gap-4 md:flex-row md:items-end md:justify-between md:gap-6">
             <div>
               <h2
                 className={cn(
@@ -331,7 +331,7 @@ export function TemplatesPage() {
             </div>
 
             {hasToken ? (
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <label className="sr-only" htmlFor="template-name">
                   {text.uploadName}
                 </label>
@@ -341,7 +341,7 @@ export function TemplatesPage() {
                   onChange={(event) => setTemplateName(event.target.value)}
                   placeholder={text.uploadNamePlaceholder}
                   className={cn(
-                    'h-11 w-56 rounded-full border bg-transparent px-4 text-sm outline-none',
+                    'h-11 w-full rounded-full border bg-transparent px-4 text-sm outline-none md:w-56',
                     isNight
                       ? 'border-white/15 text-white placeholder:text-white/40'
                       : 'border-[#ddd4e7] text-[#2f2938] placeholder:text-[#aaa2b5]',
@@ -402,7 +402,7 @@ export function TemplatesPage() {
               Loading templates
             </div>
           ) : visiblePersonalTemplates.length ? (
-            <div className="grid grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">
               {visiblePersonalTemplates.map((option) => renderTemplateCard(option))}
             </div>
           ) : hasToken ? (

@@ -2416,7 +2416,7 @@ export function NewPostPage({ editSlug }: NewPostPageProps = {}) {
     return (
       <main
         className={cn(
-          'mx-auto min-h-[calc(100vh-5rem)] min-w-[1320px] max-w-[1700px] px-10 py-8',
+          'mx-auto min-h-[calc(100vh-5rem)] xl:min-w-[1320px] max-w-[1700px] px-4 md:px-8 xl:px-10 py-6 md:py-8',
           isNight ? 'glint-night-page text-white' : '',
         )}
         style={pageStyle}
@@ -2456,7 +2456,7 @@ export function NewPostPage({ editSlug }: NewPostPageProps = {}) {
 
         {renderStatusMessages()}
 
-        <div className="grid grid-cols-[320px_minmax(0,700px)_320px] gap-16">
+        <div className="grid grid-cols-1 xl:grid-cols-[320px_minmax(0,700px)_320px] gap-6 lg:gap-16">
           <aside className="sticky top-36 flex h-[calc(100vh-9rem)] items-center justify-center">
             <div
               className={cn(
@@ -2834,17 +2834,17 @@ export function NewPostPage({ editSlug }: NewPostPageProps = {}) {
     return (
       <main
         className={cn(
-          'mx-auto grid min-h-[calc(100vh-5rem)] min-w-[1024px] max-w-[1760px] grid-cols-[3fr_2fr] gap-7 px-8 py-8 2xl:grid-cols-[1fr_3fr_1fr]',
+          'mx-auto grid min-h-[calc(100vh-5rem)] xl:min-w-[1024px] max-w-[1760px] grid-cols-1 lg:grid-cols-[3fr_2fr] gap-5 lg:gap-7 px-4 md:px-8 py-6 md:py-8 2xl:grid-cols-[1fr_3fr_1fr]',
           isNight ? 'glint-night-page text-white' : '',
         )}
         style={pageStyle}
       >
         {showLoading ? (
-          <div className="glint-panel col-span-2 flex min-h-[620px] items-center justify-center rounded-[8px] 2xl:col-start-2 2xl:col-span-1">
+          <div className="glint-panel col-span-1 lg:col-span-2 flex min-h-[620px] items-center justify-center rounded-[8px] 2xl:col-start-2 2xl:col-span-1">
             <LoadingState label="Loading post" />
           </div>
         ) : !isSignedIn ? (
-          <div className="col-span-2 mx-auto grid w-full max-w-[1120px] grid-cols-[minmax(0,1fr)_360px] gap-6 2xl:col-start-2 2xl:col-span-1">
+          <div className="col-span-1 lg:col-span-2 mx-auto grid w-full max-w-[1120px] grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-4 md:gap-6 2xl:col-start-2 2xl:col-span-1">
             <section className="glint-panel rounded-[8px] p-10">
               <h1 className="text-4xl font-semibold text-[#2f2938]">
                 {text.editingLabel}
@@ -2856,14 +2856,14 @@ export function NewPostPage({ editSlug }: NewPostPageProps = {}) {
             {renderAccountPanel()}
           </div>
         ) : editPostQuery.isError ? (
-          <div className="col-span-2 2xl:col-start-2 2xl:col-span-1">
+          <div className="col-span-1 lg:col-span-2 2xl:col-start-2 2xl:col-span-1">
             <ErrorState
               title={text.editLoadFailed}
               message={getApiErrorMessage(editPostQuery.error)}
             />
           </div>
         ) : (
-          <section className="glint-panel col-span-2 grid min-h-[860px] grid-cols-[3fr_2fr] overflow-hidden rounded-[8px] 2xl:col-span-3 2xl:grid-cols-[1fr_3fr_1fr]">
+          <section className="glint-panel col-span-1 lg:col-span-2 grid lg:min-h-[860px] grid-cols-1 lg:grid-cols-[3fr_2fr] overflow-hidden rounded-[8px] 2xl:col-span-3 2xl:grid-cols-[1fr_3fr_1fr]">
             <div className="hidden 2xl:block" aria-hidden="true" />
             <div className="min-w-0 border-r border-[#e8e0ef] px-12 py-10">
               <div>
@@ -2912,7 +2912,7 @@ export function NewPostPage({ editSlug }: NewPostPageProps = {}) {
               </div>
 
               {galleryMedia.length ? (
-                <div className="mt-4 grid grid-cols-3 gap-4">
+                <div className="mt-4 grid grid-cols-2 md:grid-cols-3 gap-4">
                   {galleryMedia.map(renderEditMediaCard)}
                 </div>
               ) : (
@@ -2962,7 +2962,7 @@ export function NewPostPage({ editSlug }: NewPostPageProps = {}) {
                 </div>
 
                 {readyImageMedia.length ? (
-                  <div className="grid grid-cols-4 gap-3">
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                     {readyImageMedia.slice(0, 4).map((item) => {
                       const selected = item.media?.id === coverMediaId;
                       return (
@@ -3597,7 +3597,7 @@ export function NewPostPage({ editSlug }: NewPostPageProps = {}) {
 
   function renderCreationChoices() {
     return (
-      <div className="grid grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
         <button
           type="button"
           onClick={() => openComposeMode('media')}
@@ -3842,7 +3842,7 @@ export function NewPostPage({ editSlug }: NewPostPageProps = {}) {
             />
           </div>
         ) : (
-          <div className="mt-5 grid grid-cols-3 gap-3">
+          <div className="mt-5 grid grid-cols-2 md:grid-cols-3 gap-3">
             {stats.map((item) => {
               const Icon = item.icon;
               return (
@@ -3885,7 +3885,7 @@ export function NewPostPage({ editSlug }: NewPostPageProps = {}) {
       <article
         key={post.id}
         className={cn(
-          'grid grid-cols-[96px_minmax(0,1fr)_auto] items-center gap-4 rounded-[8px] border p-3',
+          'grid grid-cols-1 sm:grid-cols-[96px_minmax(0,1fr)_auto] items-center gap-4 rounded-[8px] border p-3',
           isNight ? 'border-white/12 bg-white/8' : 'border-[#e5ddec] bg-white/68',
         )}
       >
@@ -4070,7 +4070,7 @@ export function NewPostPage({ editSlug }: NewPostPageProps = {}) {
         </h2>
         <div
           className={cn(
-            'mt-6 flex min-h-[420px] flex-col items-center justify-center rounded-[8px] border border-dashed px-10 text-center',
+            'mt-6 flex min-h-[420px] flex-col items-center justify-center rounded-[8px] border border-dashed px-4 md:px-10 text-center',
             isNight
               ? 'border-white/18 bg-black/14 text-white/64'
               : 'border-[#d9cdec] bg-white/55 text-[#8a8493]',
@@ -4107,7 +4107,7 @@ export function NewPostPage({ editSlug }: NewPostPageProps = {}) {
       return (
         <main
           className={cn(
-            'mx-auto grid min-w-[1024px] max-w-[1840px] grid-cols-[3fr_2fr] gap-7 px-8 py-8 2xl:grid-cols-[1fr_3fr_1fr]',
+            'mx-auto grid xl:min-w-[1024px] max-w-[1840px] grid-cols-1 lg:grid-cols-[3fr_2fr] gap-5 lg:gap-7 px-4 md:px-8 py-6 md:py-8 2xl:grid-cols-[1fr_3fr_1fr]',
             isNight ? 'glint-night-page glint-longform-page text-white' : '',
           )}
           style={pageStyle}
@@ -4205,7 +4205,7 @@ export function NewPostPage({ editSlug }: NewPostPageProps = {}) {
     return (
       <main
         className={cn(
-          'mx-auto grid min-w-[1024px] max-w-[1740px] grid-cols-[280px_minmax(0,1fr)] gap-7 px-8 py-10',
+          'mx-auto grid xl:min-w-[1024px] max-w-[1740px] grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] gap-5 lg:gap-7 px-4 md:px-8 py-6 md:py-10',
           isNight ? 'glint-night-page text-white' : '',
         )}
         style={pageStyle}
@@ -4286,7 +4286,7 @@ export function NewPostPage({ editSlug }: NewPostPageProps = {}) {
     return (
       <main
         className={cn(
-          'mx-auto grid min-w-[1024px] max-w-[1800px] grid-cols-[3fr_2fr] gap-7 px-8 py-8 2xl:grid-cols-[1fr_3fr_1fr]',
+          'mx-auto grid xl:min-w-[1024px] max-w-[1800px] grid-cols-1 lg:grid-cols-[3fr_2fr] gap-5 lg:gap-7 px-4 md:px-8 py-6 md:py-8 2xl:grid-cols-[1fr_3fr_1fr]',
           isNight ? 'glint-night-page text-white' : '',
         )}
         style={pageStyle}
@@ -4319,7 +4319,7 @@ export function NewPostPage({ editSlug }: NewPostPageProps = {}) {
 
           <div className="2xl:col-start-2">{renderStatusMessages()}</div>
 
-          <div className="col-span-2 grid grid-cols-[3fr_2fr] gap-7 2xl:col-span-3 2xl:grid-cols-[1fr_3fr_1fr]">
+          <div className="col-span-1 lg:col-span-2 grid grid-cols-1 lg:grid-cols-[3fr_2fr] gap-5 lg:gap-7 2xl:col-span-3 2xl:grid-cols-[1fr_3fr_1fr]">
             <div className="hidden 2xl:block" aria-hidden="true" />
             <div className="space-y-5">
               <section className="glint-panel rounded-[8px] p-5">
@@ -4409,7 +4409,7 @@ export function NewPostPage({ editSlug }: NewPostPageProps = {}) {
                   </label>
                 </div>
                 {galleryMedia.length ? (
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                     {galleryMedia.map(renderMediaThumb)}
                   </div>
                 ) : (
@@ -4429,7 +4429,7 @@ export function NewPostPage({ editSlug }: NewPostPageProps = {}) {
                     Cover
                   </span>
                   {readyImageMedia.length ? (
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
                       {readyImageMedia.map((item) => (
                         <button
                           key={item.id}
@@ -4489,7 +4489,7 @@ export function NewPostPage({ editSlug }: NewPostPageProps = {}) {
   return (
     <main
       className={cn(
-        'mx-auto grid min-w-[1024px] max-w-[1840px] grid-cols-[3fr_2fr] gap-7 px-8 py-8 2xl:grid-cols-[1fr_3fr_1fr]',
+        'mx-auto grid xl:min-w-[1024px] max-w-[1840px] grid-cols-1 lg:grid-cols-[3fr_2fr] gap-5 lg:gap-7 px-4 md:px-8 py-6 md:py-8 2xl:grid-cols-[1fr_3fr_1fr]',
         isNight ? 'glint-night-page glint-longform-page text-white' : '',
       )}
       style={pageStyle}

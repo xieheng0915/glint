@@ -179,7 +179,7 @@ export function MyProfilePage() {
   return (
     <main
       className={cn(
-        'min-h-[calc(100vh-5rem)] px-8 py-10',
+        'min-h-[calc(100vh-5rem)] px-4 py-6 md:px-8 md:py-10',
         isNight ? 'glint-night-page text-white' : '',
       )}
       style={{
@@ -192,11 +192,11 @@ export function MyProfilePage() {
         fontFamily: language === 'zh' ? brandFont : undefined,
       }}
     >
-      <div className="mx-auto min-w-[1024px] max-w-[1640px]">
+      <div className="mx-auto w-full xl:min-w-[1024px] max-w-[1640px]">
         {!hasToken || currentUserQuery.isError ? (
           <section
             className={cn(
-              'glint-panel rounded-[8px] p-10 text-center',
+              'glint-panel rounded-[8px] p-6 text-center md:p-10',
               isNight ? 'border-white/12 bg-[#15111f]/72' : '',
             )}
           >
@@ -223,11 +223,11 @@ export function MyProfilePage() {
           <>
             <section
               className={cn(
-                'glint-panel rounded-[8px] p-8',
+                'glint-panel rounded-[8px] p-5 md:p-8',
                 isNight ? 'border-white/12 bg-[#15111f]/72' : '',
               )}
             >
-              <div className="flex items-center gap-6">
+              <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:gap-6 sm:text-left">
                 <div className="flex shrink-0 flex-col items-center gap-3">
                   <Avatar
                     alt={currentUser.username}
@@ -269,7 +269,7 @@ export function MyProfilePage() {
                   </p>
                   <h1
                     className={cn(
-                      'mt-1 truncate text-4xl font-semibold tracking-normal',
+                      'mt-1 truncate text-2xl font-semibold tracking-normal sm:text-4xl',
                       isNight ? 'text-white' : 'text-[#2f2938]',
                     )}
                   >
@@ -296,7 +296,7 @@ export function MyProfilePage() {
                 </div>
               ) : null}
 
-              <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2">
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 sm:justify-start">
                 {[
                   { label: text.likes, value: totalLikes },
                   { label: text.followers, value: currentUser.follower_count },

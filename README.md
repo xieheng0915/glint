@@ -28,13 +28,13 @@
 # 1. 复制环境变量模板
 cp .env.example .env
 # 编辑 .env，至少填一个随机的 DJANGO_SECRET_KEY
-
+s
 # 2. 启动所有服务
-docker-compose up -d
+docker compose up -d
 
 # 3. 等待 30 秒后初始化数据库
-docker-compose exec backend python manage.py migrate
-docker-compose exec backend python manage.py createsuperuser
+docker compose exec backend python manage.py migrate
+docker compose exec backend python manage.py createsuperuser
 ```
 
 ### 访问
@@ -90,3 +90,7 @@ glint/
 - Week 4: 上传 + 媒体处理 (Celery + FFmpeg)
 - Week 5: 用户系统 (JWT + OAuth)
 - Week 6: 监控 + 部署
+
+## 测试用账号
+- 前台： helen@glint.local,  name' helen_pub, passwd: testpasswd
+- 后台:  xieheng0915@gmail.com name:helen, passwd: admin

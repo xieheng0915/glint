@@ -327,7 +327,7 @@ export function HomePage() {
     <>
     <main
       className={cn(
-        'mx-auto grid w-full max-w-[1840px] grid-cols-[clamp(7.5rem,10vw,9.5rem)_minmax(0,1fr)] gap-[clamp(1rem,2vw,1.75rem)] px-[clamp(1rem,2vw,2rem)] py-[clamp(1rem,2vw,2rem)]',
+        'mx-auto grid w-full max-w-[1840px] grid-cols-1 gap-[clamp(1rem,2vw,1.75rem)] px-[clamp(1rem,2vw,2rem)] py-[clamp(1rem,2vw,2rem)] lg:grid-cols-[clamp(7.5rem,10vw,9.5rem)_minmax(0,1fr)]',
         isNight ? 'glint-night-page text-white' : '',
       )}
       style={{
@@ -342,7 +342,7 @@ export function HomePage() {
     >
       <aside
         className={cn(
-          'sticky top-[clamp(5.5rem,7vw,7rem)] h-[calc(100vh_-_clamp(6.5rem,8vw,8.5rem))] rounded-[8px] py-1 pr-1',
+          'hidden lg:block lg:sticky lg:top-[clamp(5.5rem,7vw,7rem)] lg:h-[calc(100vh_-_clamp(6.5rem,8vw,8.5rem))] rounded-[8px] py-1 pr-1',
           isNight ? 'text-white' : '',
         )}
       >
@@ -533,7 +533,7 @@ export function HomePage() {
         </div>
       </aside>
 
-      <section className="min-w-0">
+      <section className="min-w-0 pb-24 lg:pb-0">
         <div className="mb-[clamp(1.25rem,2vw,1.75rem)] flex flex-wrap items-end justify-between gap-[clamp(0.75rem,1.5vw,1.25rem)]">
           <div>
             <p
@@ -670,6 +670,189 @@ export function HomePage() {
         )}
       </section>
     </main>
+
+    {/* Mobile settings sheet (lg:hidden) */}
+    {settingsOpen ? (
+      <div className="fixed inset-0 z-40 lg:hidden">
+        <button
+          type="button"
+          aria-label="close"
+          onClick={() => setSettingsOpen(false)}
+          className="absolute inset-0 h-full w-full bg-black/30 backdrop-blur-sm"
+        />
+        <div
+          className={cn(
+            'absolute bottom-[4.75rem] left-3 right-3 overflow-hidden rounded-[12px] border p-2 shadow-[0_18px_44px_rgba(0,0,0,0.28)]',
+            isNight
+              ? 'border-white/12 bg-[#0f0b17] text-white'
+              : 'border-[#e0d6eb] bg-white text-[#5f596a]',
+          )}
+        >
+          {currentUserQuery.data ? (
+            <button
+              type="button"
+              onClick={() => {
+                setSettingsOpen(false);
+                router.push('/me');
+              }}
+              className={cn(
+                'flex h-11 w-full items-center gap-2 rounded-[8px] px-3 text-sm transition',
+                isNight ? 'hover:bg-white/10' : 'hover:bg-[#f3eef8]',
+              )}
+            >
+              <Avatar
+                alt={currentUserQuery.data.username}
+                src={currentUserQuery.data.avatar}
+                size="sm"
+              />
+              <span>{text.me}</span>
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => {
+              setSettingsOpen(false);
+              router.push('/settings/profile');
+            }}
+            className={cn(
+              'flex h-11 w-full items-center rounded-[8px] px-3 text-sm transition',
+              isNight ? 'hover:bg-white/10' : 'hover:bg-[#f3eef8]',
+            )}
+          >
+            {text.profile}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSettingsOpen(false);
+              router.push('/templates');
+            }}
+            className={cn(
+              'mt-1 flex h-11 w-full items-center rounded-[8px] px-3 text-sm transition',
+              isNight ? 'hover:bg-white/10' : 'hover:bg-[#f3eef8]',
+            )}
+          >
+            {text.template}
+          </button>
+          <button
+            type="button"
+            onClick={toggleMode}
+            className={cn(
+              'mt-1 flex h-11 w-full items-center gap-2.5 rounded-[8px] px-3 text-sm transition',
+              isNight ? 'hover:bg-white/10' : 'hover:bg-[#f3eef8]',
+            )}
+          >
+            <span
+              className={cn(
+                'relative h-5 w-9 rounded-full transition',
+                isNight ? 'bg-[#8d6cdf]' : 'bg-[#ded4ea]',
+              )}
+              aria-hidden="true"
+            >
+              <span
+                className={cn(
+                  'absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition',
+                  isNight ? 'left-[18px]' : 'left-0.5',
+                )}
+              />
+            </span>
+            <span className={isNight ? 'text-white/72' : 'text-[#8a8493]'}>
+              {isNight ? text.day : text.night}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSettingsOpen(false);
+              if (currentUserQuery.data) {
+                signOut();
+              } else {
+                openAccountAuth();
+              }
+            }}
+            disabled={hasToken && currentUserQuery.isLoading}
+            className={cn(
+              'mt-1 flex h-11 w-full items-center rounded-[8px] px-3 text-sm transition disabled:cursor-not-allowed disabled:opacity-55',
+              isNight ? 'hover:bg-white/10' : 'hover:bg-[#f3eef8]',
+            )}
+          >
+            {hasToken && currentUserQuery.isLoading
+              ? text.checking
+              : currentUserQuery.data
+                ? text.signOut
+                : text.signIn}
+          </button>
+        </div>
+      </div>
+    ) : null}
+
+    {/* Mobile bottom navigation (lg:hidden) */}
+    <nav
+      className={cn(
+        'fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 border-t pb-[env(safe-area-inset-bottom)] lg:hidden',
+        isNight
+          ? 'border-white/12 bg-[#0f0b17]/95 text-white backdrop-blur-xl'
+          : 'border-[#e7e0ef] bg-white/95 text-[#5f596a] backdrop-blur-xl',
+      )}
+    >
+      {([
+        {
+          key: 'discover',
+          label: language === 'zh' ? '发现' : 'Discover',
+          icon: Compass,
+          active: !activeTopic && !activeFeed,
+          onClick: () => router.push('/'),
+        },
+        {
+          key: 'following',
+          label: language === 'zh' ? '关注' : 'Following',
+          icon: Users,
+          active: activeFeed === 'following',
+          onClick: () => openFeed('following'),
+        },
+        {
+          key: 'create',
+          label: language === 'zh' ? '发布' : 'Create',
+          icon: Feather,
+          active: false,
+          onClick: () => openComposer(),
+        },
+        {
+          key: 'saved',
+          label: language === 'zh' ? '收藏' : 'Saved',
+          icon: Bookmark,
+          active: activeFeed === 'saved',
+          onClick: () => openFeed('saved'),
+        },
+        {
+          key: 'settings',
+          label: text.settings,
+          icon: Menu,
+          active: settingsOpen,
+          onClick: () => setSettingsOpen((open) => !open),
+        },
+      ] as const).map((item) => (
+        <button
+          key={item.key}
+          type="button"
+          onClick={item.onClick}
+          aria-current={item.active ? 'page' : undefined}
+          className={cn(
+            'flex h-14 flex-col items-center justify-center gap-1 text-[10px] font-medium transition',
+            item.active
+              ? isNight
+                ? 'text-[#d7c7ff]'
+                : 'text-[#7352bb]'
+              : isNight
+                ? 'text-white/64'
+                : 'text-[#8a8493]',
+          )}
+        >
+          <item.icon className="h-5 w-5" aria-hidden="true" />
+          <span className="whitespace-nowrap">{item.label}</span>
+        </button>
+      ))}
+    </nav>
     {authModalOpen ? (
       <div
         className="fixed inset-0 z-50 flex items-center justify-center bg-[#2f2938]/34 px-6 backdrop-blur-sm"
