@@ -91,6 +91,4 @@ glint/
 - Week 5: 用户系统 (JWT + OAuth)
 - Week 6: 监控 + 部署
 
-## 测试用账号
-- 前台： helen@glint.local,  name' helen_pub, passwd: testpasswd
-- 后台:  xieheng0915@gmail.com name:helen, passwd: admin
+

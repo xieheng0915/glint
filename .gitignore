@@ -32,3 +32,6 @@ npm-debug.log*
 
 # Docker
 docker-compose.override.yml
+
+# test accounts
+test-accounts.md
